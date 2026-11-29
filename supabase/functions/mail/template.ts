@@ -80,34 +80,9 @@ const card = (inner: string, bg = C.card) =>
 
 const b = (s: string) => `<b style="color:${C.white};">${s}</b>`;
 
-export function welcomeMail(input: WelcomeInput): Mail {
-  const site = input.siteUrl.replace(/\/$/, "");
-  const user = esc(input.username);
-  const subject = `Te damos la bienvenida a Reta, ${input.username}`;
-  const preheader = "Activa los avisos para que te llegue el check-in y tu mesa, y aprende a usar la app.";
-  const ts = input.tournaments.slice(0, 3);
-
-  const tournamentsHtml = ts.length
-    ? card(
-      label(ts.length > 1 ? "Tus próximos torneos" : "Tu próximo torneo", C.cyan) +
-      ts.map((t, i) => `${i ? `<div style="height:1px;background:${C.line};margin:6px 0 16px 0;line-height:1px;font-size:1px;">&nbsp;</div>` : ""}${h2(t.name)}${tournamentLines(t).map((l) => p(esc(l), C.ink3, 15, "margin-bottom:6px;")).join("")}
-<p style="margin:4px 0 10px 0;font-family:${MONO};font-size:14px;color:${C.ink2};">Código: <b style="color:${C.lime};">${esc(t.code)}</b></p>${button(`${site}/torneo/${encodeURIComponent(t.code)}`, "Ver torneo", "secondary")}`).join("") +
-      `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`)
-    : "";
-
-  const iphone = steps([
-    `Abre ${b("retatcg.vercel.app")} en ${b("Safari")}.`,
-    `Toca ${b("Compartir")} (el cuadro con la flecha hacia arriba) y elige ${b("Agregar a inicio")}.`,
-    `Abre Reta desde el ícono nuevo en tu pantalla de inicio.`,
-    `Ve a ${b("Perfil → Ajustes → Avisos en este teléfono")} y toca ${b("Permitir")}.`,
-  ]);
-  const android = steps([
-    `Abre ${b("retatcg.vercel.app")} en ${b("Chrome")}.`,
-    `Ve a ${b("Perfil → Ajustes → Avisos en este teléfono")} y toca ${b("Permitir")}.`,
-    `Opcional: en el menú ⋮ de Chrome elige ${b("Instalar app")} para tenerla como app.`,
-  ]);
-
-  const html = `<!DOCTYPE html>
+/** Estructura común: preencabezado, logo, contenido y pie. */
+function shell(site: string, subject: string, preheader: string, inner: string, footer: string): string {
+  return `<!DOCTYPE html>
 <html lang="es-MX" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="utf-8">
@@ -130,7 +105,59 @@ a{color:${C.lime};}
 
 <tr><td style="padding:0 0 24px 0;"><a href="${esc(site)}" style="text-decoration:none;"><img src="${esc(site)}/email/reta-logo.png" width="180" height="51" alt="Reta" style="display:block;border:0;width:180px;height:51px;color:${C.white};font-family:${FONT};font-size:28px;font-weight:800;background:${C.bg};"></a></td></tr>
 
-${card(label("Bienvenida") +
+${inner}
+
+<tr><td style="padding:8px 4px 0 4px;">
+${footer}
+${p(`Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.`, C.ink2, 13)}
+</td></tr>
+
+</table>
+</td></tr></table>
+</body>
+</html>`;
+}
+
+const FOOT_ACCOUNT = (extra = "") => p(`Recibes este correo porque creaste una cuenta en Reta con esta dirección${extra}. Solo te escribimos sobre tu cuenta y tus torneos. Si no fuiste tú, responde a este correo.`, C.ink2, 13);
+const FOOT_TOURNAMENT = () => p(`Recibes este correo porque estás inscrito en un torneo de Reta. Si ya no puedes ir, entra al torneo y toca <b style="color:${C.white};">Ya no puedo ir</b> para liberar tu lugar.`, C.ink2, 13);
+const footNews = (unsub: string) => p(`Recibes este correo porque tienes cuenta en Reta y los avisos de torneos por correo activados. <a href="${esc(unsub)}" style="color:${C.lime};">Dejar de recibir estos correos</a> · también puedes cambiarlo en Perfil → Ajustes.`, C.ink2, 13);
+
+/** Pasos para activar avisos en iPhone y Android (se repiten en varios correos). */
+function pushSteps(site: string): string {
+  const iphone = steps([
+    `Abre ${b("retatcg.vercel.app")} en ${b("Safari")}.`,
+    `Toca ${b("Compartir")} (el cuadro con la flecha hacia arriba) y elige ${b("Agregar a inicio")}.`,
+    `Abre Reta desde el ícono nuevo en tu pantalla de inicio.`,
+    `Ve a ${b("Perfil → Ajustes → Avisos en este teléfono")} y toca ${b("Permitir")}.`,
+  ]);
+  const android = steps([
+    `Abre ${b("retatcg.vercel.app")} en ${b("Chrome")}.`,
+    `Ve a ${b("Perfil → Ajustes → Avisos en este teléfono")} y toca ${b("Permitir")}.`,
+    `Opcional: en el menú ⋮ de Chrome elige ${b("Instalar app")} para tenerla como app.`,
+  ]);
+  return `<p style="margin:10px 0 10px 0;font-family:${FONT};font-size:17px;font-weight:800;color:${C.white};">iPhone</p>` + iphone +
+    p(`En iPhone los avisos solo funcionan desde la app instalada en tu pantalla de inicio, no desde Safari.`, C.ink2, 14) +
+    `<p style="margin:14px 0 10px 0;font-family:${FONT};font-size:17px;font-weight:800;color:${C.white};">Android</p>` + android +
+    p(`Revisa que diga ${b("Activados")} y que ${b("Avisos de torneo")} esté encendido.`, C.ink2, 14) +
+    button(`${site}/ajustes`, "Abrir Ajustes en Reta");
+}
+
+export function welcomeMail(input: WelcomeInput): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const user = esc(input.username);
+  const subject = `Te damos la bienvenida a Reta, ${input.username}`;
+  const preheader = "Activa los avisos para que te llegue el check-in y tu mesa, y aprende a usar la app.";
+  const ts = input.tournaments.slice(0, 3);
+
+  const tournamentsHtml = ts.length
+    ? card(
+      label(ts.length > 1 ? "Tus próximos torneos" : "Tu próximo torneo", C.cyan) +
+      ts.map((t, i) => `${i ? `<div style="height:1px;background:${C.line};margin:6px 0 16px 0;line-height:1px;font-size:1px;">&nbsp;</div>` : ""}${h2(t.name)}${tournamentLines(t).map((l) => p(esc(l), C.ink3, 15, "margin-bottom:6px;")).join("")}
+<p style="margin:4px 0 10px 0;font-family:${MONO};font-size:14px;color:${C.ink2};">Código: <b style="color:${C.lime};">${esc(t.code)}</b></p>${button(`${site}/torneo/${encodeURIComponent(t.code)}`, "Ver torneo", "secondary")}`).join("") +
+      `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`)
+    : "";
+
+  const html = shell(site, subject, preheader, `${card(label("Bienvenida") +
   `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:32px;line-height:1.1;font-weight:800;color:${C.white};">Ya tienes cuenta en Reta, ${user}</h1>` +
   p("Reta organiza tus torneos de TCG Pocket: arma los emparejamientos, te da la contraseña de cada partida para buscar a tu rival en el juego, registra resultados y lleva tu rango, PR y medallas durante la temporada.") +
   p(`Si hay un problema en tu partida, toca ${b("Llamar juez")} y el staff te atiende.`), C.card)}
@@ -139,11 +166,7 @@ ${tournamentsHtml}
 
 ${card(label("Paso importante") + h2("Activa los avisos en tu teléfono") +
   p("Así te llega el recordatorio del torneo, la apertura del check-in y tu mesa con el rival y la contraseña, aunque no tengas la app abierta.") +
-  `<p style="margin:10px 0 10px 0;font-family:${FONT};font-size:17px;font-weight:800;color:${C.white};">iPhone</p>` + iphone +
-  p(`En iPhone los avisos solo funcionan desde la app instalada en tu pantalla de inicio, no desde Safari.`, C.ink2, 14) +
-  `<p style="margin:14px 0 10px 0;font-family:${FONT};font-size:17px;font-weight:800;color:${C.white};">Android</p>` + android +
-  p(`Revisa que diga ${b("Activados")} y que ${b("Avisos de torneo")} esté encendido.`, C.ink2, 14) +
-  button(`${site}/ajustes`, "Abrir Ajustes en Reta") +
+  pushSteps(site) +
   `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`)}
 
 ${card(label("Primeros pasos") + h2("Aprende a usar Reta") +
@@ -151,15 +174,7 @@ ${card(label("Primeros pasos") + h2("Aprende a usar Reta") +
   button(`${site}/guia`, "Ver la guía de Reta", "secondary") +
   `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`)}
 
-<tr><td style="padding:8px 4px 0 4px;">
-${p(`Recibes este correo porque creaste una cuenta en Reta con esta dirección. Solo te escribimos sobre tu cuenta y tus torneos. Si no fuiste tú, responde a este correo.`, C.ink2, 13)}
-${p(`Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.`, C.ink2, 13)}
-</td></tr>
-
-</table>
-</td></tr></table>
-</body>
-</html>`;
+`, FOOT_ACCOUNT());
 
   const tText = ts.length
     ? `\n${ts.length > 1 ? "TUS PRÓXIMOS TORNEOS" : "TU PRÓXIMO TORNEO"}\n` +
@@ -193,5 +208,141 @@ Recibes este correo porque creaste una cuenta en Reta con esta dirección. Si no
 Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
 `;
 
+  return { subject, preheader, html, text };
+}
+
+// ───────── Recordatorio de mazo · Hoy hay torneo · Boletín semanal ─────────
+
+export type ListedTournament = MailTournament & {
+  club?: string | null;
+  formatText: string;     // "Suizo 4 rondas Bo1 + Top 4 Bo3"
+  categoryText: string;   // "Comunitario"
+  seatsTaken: number;
+  capacity: number;
+  inviteOnly: boolean;
+};
+
+const AMBER = "#FFB020";
+
+function seatsLine(t: ListedTournament): string {
+  const left = Math.max(0, t.capacity - t.seatsTaken);
+  return left > 0 ? `Quedan ${left} de ${t.capacity} lugares` : `Cupo lleno (${t.capacity}): entras a lista de espera`;
+}
+
+/** Formato legible desde los campos del torneo. */
+export function formatText(f: { format: string; swiss_rounds: number; swiss_best_of: number; top_cut: number; top_best_of: number }): string {
+  if (f.format === "single_elim") return `Eliminación directa Bo${f.top_best_of}`;
+  const swiss = `Suizo ${f.swiss_rounds} rondas Bo${f.swiss_best_of}`;
+  return f.format === "swiss_topcut" && f.top_cut >= 2 ? `${swiss} + Top ${f.top_cut} Bo${f.top_best_of}` : swiss;
+}
+
+export function deckReminderMail(input: { username: string; siteUrl: string; tournament: MailTournament; fixedDeck: boolean }): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const t = input.tournament;
+  const w = when(t.startsAt);
+  const subject = `Falta tu mazo para ${t.name}`;
+  const preheader = `Súbelo antes de que empiece: ${w.day} · ${w.time}. Toma un minuto.`;
+  const url = `${site}/torneo/${encodeURIComponent(t.code)}/mazo`;
+  const inner = card(
+    label("Falta tu mazo", AMBER) +
+    `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">Sube tu mazo para ${esc(t.name)}, ${esc(input.username)}</h1>` +
+    p(`Este torneo pide registrar tu mazo antes de empezar y todavía no lo has subido.${input.fixedDeck ? " Es mazo fijo: juegas con el mismo mazo todo el torneo." : ""}`) +
+    tournamentLines(t).map((l) => p(esc(l), C.ink3, 15, "margin-bottom:6px;")).join("") +
+    `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>` +
+    steps([
+      `Abre el torneo con el botón de abajo e inicia sesión si te lo pide.`,
+      `Sube una ${b("captura de tu mazo completo")} (las 20 cartas) desde Pocket.`,
+      `Escribe el arquetipo, marca las casillas y toca ${b("Enviar mazo")}.`,
+    ]) +
+    button(url, "Subir mi mazo") +
+    p(`Si el teléfono no te deja subir la captura, hazlo desde la computadora.`, C.ink2, 14, "margin-top:12px;"),
+  );
+  const html = shell(site, subject, preheader, inner, FOOT_TOURNAMENT());
+  const text = `Sube tu mazo para ${t.name}, ${input.username}
+
+Este torneo pide registrar tu mazo antes de empezar y todavía no lo has subido.${input.fixedDeck ? " Es mazo fijo: juegas con el mismo mazo todo el torneo." : ""}
+${tournamentLines(t).join("\n")}
+
+1. Abre ${url}
+2. Sube una captura de tu mazo completo (las 20 cartas).
+3. Escribe el arquetipo, marca las casillas y toca Enviar mazo.
+
+Si el teléfono no te deja subir la captura, hazlo desde la computadora.
+Si ya no puedes ir, entra al torneo y toca "Ya no puedo ir".
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}
+
+function listedCard(site: string, t: ListedTournament, cta: string): string {
+  return card(
+    `${t.club ? label(t.club, C.cyan) : ""}${h2(t.name)}` +
+    tournamentLines({ ...t, status: "registered" }).slice(0, 1).map((l) => p(esc(l), C.ink3, 15, "margin-bottom:6px;")).join("") +
+    p(`${esc(t.formatText)} · ${esc(t.categoryText)}`, C.ink3, 15, "margin-bottom:6px;") +
+    p(esc(seatsLine(t)), t.capacity - t.seatsTaken > 0 ? C.lime : AMBER, 15, "margin-bottom:6px;font-weight:700;") +
+    (t.inviteOnly ? p(`Es con invitación: pide tu lugar y el organizador te confirma antes del check-in.`, C.ink2, 14) : "") +
+    `<p style="margin:4px 0 10px 0;font-family:${MONO};font-size:14px;color:${C.ink2};">Código: <b style="color:${C.lime};">${esc(t.code)}</b></p>` +
+    button(`${site}/torneo/${encodeURIComponent(t.code)}`, cta) +
+    `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`,
+  );
+}
+
+export function todayMail(input: { username: string; siteUrl: string; unsubscribeUrl: string; tournaments: ListedTournament[] }): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const ts = input.tournaments.slice(0, 3);
+  const first = ts[0]!;
+  const w = when(first.startsAt);
+  const subject = ts.length > 1 ? `Hoy hay ${ts.length} torneos en Reta` : `Hoy hay torneo en Reta: ${first.name}`;
+  const preheader = `Empieza a las ${w.time}. ${seatsLine(first)}.`;
+  const inner =
+    card(label("Hoy", C.cyan) +
+      `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">${esc(input.username)}, hoy se juega en Reta</h1>` +
+      p(`Todavía no estás en ${ts.length > 1 ? "estos torneos" : "este torneo"}. Si quieres jugar, aún estás a tiempo.`)) +
+    ts.map((t) => listedCard(site, t, t.inviteOnly ? "Pedir mi lugar" : "Inscribirme")).join("") +
+    card(label("Antes de jugar") + h2("Activa los avisos") + p("Para que te llegue el check-in y tu mesa aunque no tengas la app abierta.") + pushSteps(site) +
+      `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`);
+  const html = shell(site, subject, preheader, inner, footNews(input.unsubscribeUrl));
+  const text = `${input.username}, hoy se juega en Reta
+
+${ts.map((t) => `${t.name}${t.club ? ` (${t.club})` : ""}
+${tournamentLines({ ...t, status: "registered" }).join("\n")}
+${t.formatText} · ${t.categoryText}
+${seatsLine(t)}${t.inviteOnly ? "\nEs con invitación: pide tu lugar y el organizador te confirma." : ""}
+${site}/torneo/${encodeURIComponent(t.code)}`).join("\n\n")}
+
+Activa los avisos: ${site}/ajustes
+Dejar de recibir estos correos: ${input.unsubscribeUrl}
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}
+
+export function weeklyMail(input: { username: string; siteUrl: string; unsubscribeUrl: string; tournaments: ListedTournament[] }): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const ts = input.tournaments.slice(0, 6);
+  const n = ts.length;
+  const subject = n === 1 ? `Esta semana en Reta: ${ts[0]!.name}` : `Esta semana en Reta: ${n} torneos abiertos`;
+  const preheader = ts.map((t) => `${when(t.startsAt).day.split(",")[0]} ${when(t.startsAt).time} · ${t.name}`).join(" | ").slice(0, 140);
+  const inner =
+    card(label("Boletín semanal") +
+      `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">Torneos abiertos esta semana</h1>` +
+      p(`Hola, ${esc(input.username)}. Estos son los torneos con inscripción abierta en los próximos 7 días. Entra con el código o con el botón de cada uno.`)) +
+    ts.map((t) => listedCard(site, t, t.inviteOnly ? "Pedir mi lugar" : "Ver e inscribirme")).join("") +
+    card(label("Primeros pasos") + h2("¿Primera vez en un torneo?") +
+      p("La guía explica cómo inscribirte, hacer check-in, encontrar a tu rival y reportar resultados.") +
+      button(`${site}/guia`, "Ver la guía de Reta", "secondary") + `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`);
+  const html = shell(site, subject, preheader, inner, footNews(input.unsubscribeUrl));
+  const text = `Torneos abiertos esta semana en Reta
+
+${ts.map((t) => `${t.name}${t.club ? ` (${t.club})` : ""}
+${tournamentLines({ ...t, status: "registered" })[0]}
+${t.formatText} · ${t.categoryText}
+${seatsLine(t)}${t.inviteOnly ? " · con invitación" : ""}
+Código: ${t.code} · ${site}/torneo/${encodeURIComponent(t.code)}`).join("\n\n")}
+
+Guía: ${site}/guia
+Dejar de recibir estos correos: ${input.unsubscribeUrl}
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
   return { subject, preheader, html, text };
 }

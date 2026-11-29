@@ -1,15 +1,84 @@
 // Función "mail": manda los correos pendientes de public.email_outbox. La llama pg_cron cuando hay algo listo.
 // Envía por SMTP de Gmail en el puerto 465 (Supabase bloquea 25 y 587). Credenciales solo como secretos de la función:
 //   GMAIL_USER (retatcg.app@gmail.com) y GMAIL_APP_PASSWORD (contraseña de aplicación). Nunca en el código ni en la base.
+// Cada correo se arma al enviarse con datos frescos: si ya no aplica (subió su mazo, se dio de baja, no hay torneos), se omite.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { welcomeMail, type MailTournament } from "./template.ts";
+import { deckReminderMail, formatText, todayMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SITE = Deno.env.get("SITE_URL") ?? "https://retatcg.vercel.app";
 const MAX_ATTEMPTS = 5;
+const CATEGORY: Record<string, string> = { casual: "Casual", comunitario: "Comunitario", clasificatorio: "Clasificatorio", mayor: "Mayor" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+type Row = Record<string, unknown>;
+
+const asMailTournament = (t: Row, status = "registered"): MailTournament => ({
+  name: String(t.name), code: String(t.code), startsAt: new Date(t.starts_at as string).toISOString(),
+  checkinMinutes: Number(t.checkin_minutes), pace: String((t.pace as { kind?: string } | null)?.kind ?? t.pace_kind ?? "en_vivo"), status,
+});
+
+const asListed = (t: Row): ListedTournament => ({
+  ...asMailTournament(t), club: (t.club as string) ?? null,
+  formatText: formatText(t as { format: string; swiss_rounds: number; swiss_best_of: number; top_cut: number; top_best_of: number }),
+  categoryText: CATEGORY[String(t.category)] ?? String(t.category),
+  seatsTaken: Number(t.seats), capacity: Number(t.capacity), inviteOnly: Boolean(t.invite_only),
+});
+
+const LISTED_COLS = sql`t.name, t.code, t.club, t.starts_at, t.checkin_minutes, t.pace, t.format, t.swiss_rounds, t.swiss_best_of,
+  t.top_cut, t.top_best_of, t.category, t.capacity, t.invite_only,
+  (select count(*)::int from public.registrations g where g.tournament_id = t.id and g.status in ('registered', 'checked_in')) as seats`;
+
+/** Arma el correo de una fila de la cola; null = ya no aplica y se omite. */
+async function compose(r: Row, u: Row): Promise<{ mail: Mail; promo: boolean; unsub?: string } | null> {
+  const uid = r.user_id as string;
+  const unsub = `${SITE}/baja/${u.email_token}`;
+  switch (r.kind) {
+    case "bienvenida": {
+      const ts = await sql`
+        select t.name, t.code, t.starts_at, t.checkin_minutes, t.pace, g.status
+        from public.registrations g join public.tournaments t on t.id = g.tournament_id
+        where g.user_id = ${uid} and g.status in ('registered', 'checked_in', 'waitlist')
+          and t.status in ('registration', 'running') and t.starts_at > now() - interval '1 hour'
+        order by t.starts_at limit 3`;
+      return { mail: welcomeMail({ username: String(u.username), siteUrl: SITE, tournaments: ts.map((t: Row) => asMailTournament(t, String(t.status))) }), promo: false };
+    }
+    case "mazo": {
+      const tid = String(r.ref).split(":")[0];
+      const [t] = await sql`
+        select t.name, t.code, t.starts_at, t.checkin_minutes, t.pace, t.deck_policy, t.status, g.id as reg, g.status as reg_status,
+          exists (select 1 from public.deck_declarations d where d.registration_id = g.id
+                  and d.round = case when t.deck_policy = 'fijo' then 0 else 1 end) as has_deck
+        from public.tournaments t join public.registrations g on g.tournament_id = t.id and g.user_id = ${uid}
+        where t.id = ${tid}`;
+      if (!t || t.has_deck || t.status !== "registration" || !["registered", "checked_in"].includes(String(t.reg_status))) return null;
+      return { mail: deckReminderMail({ username: String(u.username), siteUrl: SITE, tournament: asMailTournament(t), fixedDeck: t.deck_policy === "fijo" }), promo: false };
+    }
+    case "hoy": {
+      if (u.wants === false) return null;
+      const ts = await sql`
+        select ${LISTED_COLS} from public.tournaments t
+        where t.status = 'registration' and (t.starts_at at time zone 'America/Mexico_City')::date = ${String(r.ref)}::date
+          and now() < t.starts_at - make_interval(mins => t.checkin_minutes)
+          and not exists (select 1 from public.registrations g where g.tournament_id = t.id and g.user_id = ${uid})
+          and not exists (select 1 from public.tournament_staff s where s.tournament_id = t.id and s.user_id = ${uid})
+        order by t.starts_at limit 3`;
+      if (!ts.length) return null;
+      return { mail: todayMail({ username: String(u.username), siteUrl: SITE, unsubscribeUrl: unsub, tournaments: ts.map(asListed) }), promo: true, unsub };
+    }
+    case "boletin": {
+      if (u.wants === false) return null;
+      const ts = await sql`
+        select ${LISTED_COLS} from public.tournaments t
+        where t.status = 'registration' and t.starts_at > now() and t.starts_at <= now() + interval '7 days'
+        order by t.starts_at limit 6`;
+      if (!ts.length) return null;
+      return { mail: weeklyMail({ username: String(u.username), siteUrl: SITE, unsubscribeUrl: unsub, tournaments: ts.map(asListed) }), promo: true, unsub };
+    }
+  }
+  return null;
+}
 
 Deno.serve(async () => {
   const user = Deno.env.get("GMAIL_USER");
@@ -17,32 +86,29 @@ Deno.serve(async () => {
   // Sin credenciales no se toca la cola: los correos esperan a que se configuren.
   if (!user || !pass) return json({ ok: false, error: "Faltan GMAIL_USER y GMAIL_APP_PASSWORD." });
 
-  const transport = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass } });
+  const transport = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass }, pool: true, maxConnections: 1 });
   const rows = await sql`
     update public.email_outbox set attempts = attempts + 1, send_after = now() + interval '10 minutes'
     where id in (select id from public.email_outbox where status = 'pending' and send_after <= now()
-                 order by id limit 20 for update skip locked)
-    returning id, user_id, kind, attempts`;
-  let sent = 0, failed = 0;
+                 order by (kind = 'boletin'), id limit 25 for update skip locked)
+    returning id, user_id, kind, ref, attempts`;
+  let sent = 0, failed = 0, skipped = 0;
   for (const r of rows) {
     try {
-      const [u] = await sql`select u.email, p.username from auth.users u join public.profiles p on p.id = u.id where u.id = ${r.user_id}`;
-      if (!u?.email) { await sql`update public.email_outbox set status = 'skipped', last_error = 'sin correo' where id = ${r.id}`; continue; }
-      const ts = await sql`
-        select t.name, t.code, t.starts_at, t.checkin_minutes, t.pace->>'kind' as pace, g.status
-        from public.registrations g join public.tournaments t on t.id = g.tournament_id
-        where g.user_id = ${r.user_id} and g.status in ('registered', 'checked_in', 'waitlist')
-          and t.status in ('registration', 'running') and t.starts_at > now() - interval '1 hour'
-        order by t.starts_at limit 3`;
-      const tournaments: MailTournament[] = ts.map((t: Record<string, unknown>) => ({
-        name: String(t.name), code: String(t.code), startsAt: new Date(t.starts_at as string).toISOString(),
-        checkinMinutes: Number(t.checkin_minutes), pace: String(t.pace), status: String(t.status),
-      }));
-      const mail = welcomeMail({ username: u.username, siteUrl: SITE, tournaments });
+      const [u] = await sql`
+        select u.email, p.username, pp.email_token, (pp.notify->>'correos')::boolean is distinct from false as wants
+        from auth.users u join public.profiles p on p.id = u.id left join public.profile_private pp on pp.user_id = u.id
+        where u.id = ${r.user_id} and p.deleting_at is null`;
+      const c = u?.email ? await compose(r, u) : null;
+      if (!c) { skipped++; await sql`update public.email_outbox set status = 'skipped', last_error = 'ya no aplica' where id = ${r.id}`; continue; }
       await transport.sendMail({
         from: { name: "Reta", address: user }, replyTo: user, to: u.email,
-        subject: mail.subject, html: mail.html, text: mail.text,
-        headers: { "X-Entity-Ref-ID": `reta-${r.kind}-${r.id}` },
+        subject: c.mail.subject, html: c.mail.html, text: c.mail.text,
+        headers: {
+          "X-Entity-Ref-ID": `reta-${r.kind}-${r.id}`,
+          // Baja en un toque desde el propio Gmail/Apple Mail (POST a la app, sin abrir nada).
+          ...(c.promo ? { "List-Unsubscribe": `<${SITE}/api/baja/${u.email_token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {}),
+        },
       });
       await sql`update public.email_outbox set status = 'sent', sent_at = now(), last_error = null where id = ${r.id}`;
       sent++;
@@ -54,5 +120,6 @@ Deno.serve(async () => {
         status = case when attempts >= ${MAX_ATTEMPTS} then 'failed' else status end where id = ${r.id}`;
     }
   }
-  return json({ ok: true, sent, failed, pending: rows.length });
+  transport.close();
+  return json({ ok: true, sent, failed, skipped, pending: rows.length });
 });

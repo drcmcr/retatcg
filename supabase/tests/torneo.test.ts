@@ -521,3 +521,63 @@ describe("buscador de jugadores", () => {
     expect(j!.role).toBe("judge");
   });
 });
+
+describe("correos recurrentes", () => {
+  const H = 3_600_000;
+  const outbox = (u: string, kind: string) => sql`select ref, status from public.email_outbox where user_id = ${u} and kind = ${kind} order by id`;
+
+  it("recordatorio de mazo: 24 h y 3 h antes, una vez cada uno, y nada si ya lo subió", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const start = new Date(Date.now() + 20 * H);
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Mazo", category: "casual", format: "swiss", swiss_rounds: 1, deck_policy: "fijo", starts_at: start.toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const [sin, con] = [await newUser("mazo1"), await newUser("mazo2")];
+    for (const u of [sin, con]) await as(u, (tx) => tx`select public.register(${id})`);
+    await as(con, (tx) => tx`select public.declare_deck(${id}, 0, 'Control', ${`${id}/${con}/x.jpg`})`);
+
+    await sql`select public._deck_reminders()`;
+    expect(await sql`select public._deck_reminders() as n`).toEqual([{ n: 0 }]); // no repite
+    expect((await outbox(sin, "mazo")).map((r) => r.ref)).toEqual([`${id}:24h`]);
+    expect(await outbox(con, "mazo")).toHaveLength(0);
+    expect((await sql`select title from public.notifications where user_id = ${sin} and link like '%/mazo'`)[0]!.title).toMatch(/Falta tu mazo/);
+    // A 2 h del inicio sale el de 3 h.
+    await sql`select public._deck_reminders(${new Date(start.getTime() - 2 * H)})`;
+    expect((await outbox(sin, "mazo")).map((r) => r.ref)).toEqual([`${id}:24h`, `${id}:3h`]);
+  });
+
+  it("hoy hay torneo: desde las 10:00 de México, a quien no está inscrito ni es staff y no se dio de baja", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    // Torneo a las 20:00 de un día; probamos a las 09:00 y a las 12:00 de ese día (hora de México = UTC-6).
+    const day = new Date(Date.now() + 3 * 24 * H).toISOString().slice(0, 10);
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Hoy", category: "casual", format: "swiss", swiss_rounds: 1, starts_at: `${day}T20:00:00-06:00`,
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const [fuera, dentro, baja] = [await newUser("hoy1"), await newUser("hoy2"), await newUser("hoy3")];
+    await as(dentro, (tx) => tx`select public.register(${id})`);
+    const [{ email_token }] = await sql`select email_token from public.profile_private where user_id = ${baja}`;
+    expect(await sql`select public.unsubscribe_email(${email_token}) as ok`).toEqual([{ ok: true }]);
+
+    expect(await sql`select public._today_mails(${`${day}T09:00:00-06:00`}) as n`).toEqual([{ n: 0 }]);
+    await sql`select public._today_mails(${`${day}T12:00:00-06:00`})`;
+    expect((await outbox(fuera, "hoy")).map((r) => r.ref)).toEqual([day]);
+    expect(await outbox(dentro, "hoy")).toHaveLength(0);
+    expect(await outbox(baja, "hoy")).toHaveLength(0);
+    expect(await outbox(org, "hoy")).toHaveLength(0);
+  });
+
+  it("boletín: lunes, una vez por semana, solo si hay torneos abiertos en 7 días; la baja anónima funciona", async () => {
+    const u = await newUser("boletin1");
+    const monday = new Date(Date.now() + 2 * 24 * H);
+    await sql`select public._weekly_digest(${monday})`;
+    await sql`select public._weekly_digest(${monday})`;
+    expect(await outbox(u, "boletin")).toHaveLength(1);
+    const [{ email_token }] = await sql`select email_token from public.profile_private where user_id = ${u}`;
+    // La baja funciona sin sesión y cancela lo que estaba en cola.
+    await sql.begin(async (tx) => { await tx`set local role anon`; await tx`select public.unsubscribe_email(${email_token})`; });
+    expect((await outbox(u, "boletin"))[0]!.status).toBe("skipped");
+    expect((await sql`select notify->>'correos' as c from public.profile_private where user_id = ${u}`)[0]!.c).toBe("false");
+  });
+});

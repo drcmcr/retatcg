@@ -1,6 +1,6 @@
 // Plantilla del correo de bienvenida: contenido, enlaces y escape de texto.
 import { describe, expect, it } from "vitest";
-import { esc, welcomeMail } from "../functions/mail/template";
+import { deckReminderMail, esc, formatText, todayMail, weeklyMail, welcomeMail } from "../functions/mail/template";
 
 const SITE = "https://retatcg.vercel.app";
 
@@ -34,5 +34,29 @@ describe("correo de bienvenida", () => {
     expect(m.html).toContain(esc("<b>Copa</b> & \"amigos\""));
     expect(m.html).not.toContain("<b>Copa</b>");
     expect(m.html).toContain("lista de espera");
+  });
+});
+
+describe("correos recurrentes (plantillas)", () => {
+  const t = { name: "Reta Zero", code: "RETA-31", startsAt: "2026-11-30T00:00:00Z", checkinMinutes: 30, pace: "en_vivo", status: "registered" };
+  const listed = { ...t, club: "RetadoresMX", formatText: formatText({ format: "swiss_topcut", swiss_rounds: 4, swiss_best_of: 1, top_cut: 4, top_best_of: 3 }), categoryText: "Comunitario", seatsTaken: 7, capacity: 16, inviteOnly: true };
+
+  it("mazo: lleva al formulario del mazo y no tiene baja promocional", () => {
+    const m = deckReminderMail({ username: "Aaron", siteUrl: SITE, tournament: t, fixedDeck: true });
+    expect(m.subject).toBe("Falta tu mazo para Reta Zero");
+    expect(m.html).toContain(`${SITE}/torneo/RETA-31/mazo`);
+    expect(m.html).toContain("mazo fijo");
+    expect(m.html).not.toContain("Dejar de recibir");
+  });
+
+  it("hoy y boletín: formato, lugares, invitación y enlace de baja", () => {
+    const unsub = `${SITE}/baja/abc`;
+    const h = todayMail({ username: "Dave", siteUrl: SITE, unsubscribeUrl: unsub, tournaments: [listed] });
+    expect(h.subject).toBe("Hoy hay torneo en Reta: Reta Zero");
+    for (const s of ["Suizo 4 rondas Bo1 + Top 4 Bo3", "Quedan 9 de 16 lugares", "Pedir mi lugar", unsub]) expect(h.html).toContain(s);
+    const w = weeklyMail({ username: "sk", siteUrl: SITE, unsubscribeUrl: unsub, tournaments: [listed, { ...listed, code: "X-1", inviteOnly: false, seatsTaken: 16 }] });
+    expect(w.subject).toBe("Esta semana en Reta: 2 torneos abiertos");
+    expect(w.html).toContain("Cupo lleno (16)");
+    expect(w.text).toContain(unsub);
   });
 });

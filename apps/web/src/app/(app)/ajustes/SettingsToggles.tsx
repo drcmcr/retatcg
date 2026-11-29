@@ -23,6 +23,7 @@ export function SettingsToggles({ isPrivate, notify, reduceMotion, pocket }: { i
     <div className="list">
       <PushToggle />
       <Toggle icon="trophy" label="Avisos de torneo" sub="Rondas, mesas, casos y anuncios" on={notify.torneo !== false} onChange={(v) => save({ ...notify, torneo: v })} />
+      <Toggle icon="megaphone" label="Correos de torneos" sub="Boletín semanal y avisos de torneos del día" on={notify.correos !== false} onChange={(v) => save({ ...notify, correos: v })} />
       <Toggle icon="users" label="Avisos sociales" sub="Seguidores y actividad" on={!!notify.social} onChange={(v) => save({ ...notify, social: v })} />
       <Toggle icon="eye" label="Perfil privado" sub="Solo te ve quien juega contigo; sales del ranking público" on={isPrivate} onChange={(v) => run(() => setPrivateProfile(v), { ok: v ? "Tu perfil ahora es privado." : "Tu perfil ahora es público." })} />
       <Toggle icon="zap" label="Reducir movimiento" sub="Apaga brillos y animaciones" on={reduceMotion} onChange={(v) => { document.documentElement.dataset.reduceMotion = String(v); save(notify, v); }} />
