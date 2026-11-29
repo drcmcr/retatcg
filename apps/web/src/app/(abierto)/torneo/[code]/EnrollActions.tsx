@@ -26,20 +26,26 @@ const DECK_ST: Record<string, { tone: "ok" | "warn" | "err" | "cyan"; icon: "che
 function MyDeck({ deck, href, canChange }: { deck: NonNullable<Props["deck"]>; href: string; canChange: boolean }) {
   const st = DECK_ST[deck.status] ?? DECK_ST.unreviewed!;
   return (
-    <div className="box n4 col" style={{ gap: 10 }}>
-      <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
-        <span className="lbl" style={{ fontSize: 16 }}>Tu mazo{deck.round > 0 ? ` · ronda ${deck.round}` : ""}</span>
-        <Status tone={st.tone} icon={st.icon}>{st.label}</Status>
+    <details className="reg n4">
+      <summary>
+        <span className="grow" style={{ minWidth: 0 }}>
+          <span className="lbl" style={{ fontSize: 14 }}>Tu mazo{deck.round > 0 ? ` · ronda ${deck.round}` : ""}</span>
+          <span className="ttl">{deck.archetype}</span>
+          <span className="row reg-st"><Status tone={st.tone} icon={st.icon}>{st.label}</Status></span>
+        </span>
+        <span className="xs" style={{ color: "var(--ink-2)" }}>Ver</span>
+        <span className="reg-chev" aria-hidden="true"><Icon name="right" size={20} /></span>
+      </summary>
+      <div className="reg-body col">
+        {deck.img && (
+          <a href={deck.img} target="_blank" rel="noopener noreferrer" aria-label="Ver la captura de tu mazo en grande" style={{ marginTop: 10 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- captura privada con enlace firmado */}
+            <img src={deck.img} alt={`Captura de tu mazo: ${deck.archetype}`} style={{ width: "100%", maxHeight: "40vh", objectFit: "contain", background: "var(--bg)", display: "block" }} />
+          </a>
+        )}
+        {canChange && <Link href={href} className="btn g sm"><Icon name="edit" size={18} />Cambiar mazo</Link>}
       </div>
-      <b style={{ fontSize: 18 }}>{deck.archetype}</b>
-      {deck.img && (
-        <a href={deck.img} target="_blank" rel="noopener noreferrer" aria-label="Ver la captura de tu mazo en grande">
-          {/* eslint-disable-next-line @next/next/no-img-element -- captura privada con enlace firmado */}
-          <img src={deck.img} alt={`Captura de tu mazo: ${deck.archetype}`} style={{ width: "100%", maxHeight: 360, objectFit: "contain", background: "var(--bg)", display: "block" }} />
-        </a>
-      )}
-      {canChange && <Link href={href} className="btn g sm"><Icon name="edit" size={18} />Cambiar mazo</Link>}
-    </div>
+    </details>
   );
 }
 
