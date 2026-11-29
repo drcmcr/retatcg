@@ -581,3 +581,25 @@ describe("correos recurrentes", () => {
     expect((await sql`select notify->>'correos' as c from public.profile_private where user_id = ${u}`)[0]!.c).toBe("false");
   });
 });
+
+describe("avisos al staff", () => {
+  it("entra, pide lugar, libera su lugar y sube mazo: el staff se entera; lo que hace el staff no le avisa", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Avisos", category: "casual", format: "swiss", swiss_rounds: 1, capacity: 2, deck_policy: "fijo",
+      starts_at: new Date(Date.now() + 30 * 3_600_000).toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const avisos = async () => (await sql`select title from public.notifications where user_id = ${org} and title like ${"%Copa Avisos"} order by created_at, id`).map((r) => r.title.split(" en ")[0]);
+    const [a, b, c] = [await newUser("aviso1"), await newUser("aviso2"), await newUser("aviso3")];
+    await as(a, (tx) => tx`select public.register(${id})`);           // tiene lugar
+    await as(c, (tx) => tx`select public.register(${id})`);           // último lugar
+    await as(b, (tx) => tx`select public.register(${id})`);           // cupo lleno: espera
+    await as(a, (tx) => tx`select public.declare_deck(${id}, 0, 'Control', ${`${id}/${a}/x.jpg`})`);
+    await as(b, (tx) => tx`select public.unregister(${id})`);
+    expect(await avisos()).toEqual(["Nuevo inscrito", "Nuevo inscrito", "Solicitud de lugar", "Mazo por revisar", "Baja"]);
+    // El organizador inscribiéndose a sí mismo no se avisa a sí mismo.
+    await as(org, (tx) => tx`select public.register(${id})`);
+    expect(await avisos()).toHaveLength(5);
+  });
+});
