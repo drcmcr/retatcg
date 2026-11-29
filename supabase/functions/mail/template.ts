@@ -256,7 +256,9 @@ export function deckReminderMail(input: { username: string; siteUrl: string; tou
     ]) +
     button(url, "Subir mi mazo") +
     p(`Si el teléfono no te deja subir la captura, hazlo desde la computadora.`, C.ink2, 14, "margin-top:12px;"),
-  );
+  ) + card(label("Para que no se te pase") + h2("Activa los avisos en tu teléfono") +
+      p("Así te llega el check-in y tu mesa con el rival y la contraseña, aunque no tengas la app abierta.") + pushSteps(site) +
+      `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`);
   const html = shell(site, subject, preheader, inner, FOOT_TOURNAMENT());
   const text = `Sube tu mazo para ${t.name}, ${input.username}
 
@@ -268,6 +270,8 @@ ${tournamentLines(t).join("\n")}
 3. Escribe el arquetipo, marca las casillas y toca Enviar mazo.
 
 Si el teléfono no te deja subir la captura, hazlo desde la computadora.
+
+Activa los avisos para que te llegue el check-in y tu mesa: ${site}/ajustes (en iPhone, primero instala la app: Compartir → Agregar a inicio).
 Si ya no puedes ir, entra al torneo y toca "Ya no puedo ir".
 Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
 `;
@@ -342,6 +346,44 @@ Código: ${t.code} · ${site}/torneo/${encodeURIComponent(t.code)}`).join("\n\n"
 
 Guía: ${site}/guia
 Dejar de recibir estos correos: ${input.unsubscribeUrl}
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}
+
+// ───────── Check-in abierto ─────────
+
+export function checkinMail(input: { username: string; siteUrl: string; tournament: MailTournament }): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const t = input.tournament;
+  const w = when(t.startsAt);
+  const subject = `Ya abrió el check-in de ${t.name}`;
+  const preheader = `Hazlo antes de las ${w.time} o pierdes tu lugar. Toma un toque.`;
+  const url = `${site}/torneo/${encodeURIComponent(t.code)}/checkin`;
+  const inner = card(
+    label("Check-in abierto") +
+    `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">${esc(input.username)}, confirma que vas a jugar ${esc(t.name)}</h1>` +
+    p(`Ya abrió el check-in. Tienes hasta las ${b(w.time)} (hora del centro de México). Si no lo haces, pierdes tu lugar y cuenta como falta.`) +
+    button(url, "Hacer check-in") +
+    `<div style="height:14px;line-height:14px;font-size:14px;">&nbsp;</div>` +
+    steps([
+      `Toca ${b("Hacer check-in")} e inicia sesión si te lo pide.`,
+      `A las ${w.time} sale tu mesa con tu rival y la contraseña de la partida.`,
+      `Ten Pocket abierto para buscar a tu rival con esa contraseña.`,
+    ]),
+  ) + card(label("Para que no se te pase") + h2("Activa los avisos en tu teléfono") +
+      p("Así te llega tu mesa con el rival y la contraseña en cuanto salga, aunque no tengas la app abierta.") + pushSteps(site) +
+      `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`);
+  const html = shell(site, subject, preheader, inner, FOOT_TOURNAMENT());
+  const text = `${input.username}, ya abrió el check-in de ${t.name}
+
+Hazlo antes de las ${w.time} (hora del centro de México). Si no lo haces, pierdes tu lugar y cuenta como falta.
+${url}
+
+A las ${w.time} sale tu mesa con tu rival y la contraseña de la partida. Ten Pocket abierto.
+
+Activa los avisos para que te llegue tu mesa: ${site}/ajustes (en iPhone, primero instala la app: Compartir → Agregar a inicio).
+Si ya no puedes ir, entra al torneo y toca "Ya no puedo ir".
 Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
 `;
   return { subject, preheader, html, text };

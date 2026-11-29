@@ -5,7 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { deckReminderMail, formatText, todayMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
+import { checkinMail, deckReminderMail, formatText, todayMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SITE = Deno.env.get("SITE_URL") ?? "https://retatcg.vercel.app";
@@ -55,6 +55,15 @@ async function compose(r: Row, u: Row): Promise<{ mail: Mail; promo: boolean; un
       if (!t || t.has_deck || t.status !== "registration" || !["registered", "checked_in"].includes(String(t.reg_status))) return null;
       return { mail: deckReminderMail({ username: String(u.username), siteUrl: SITE, tournament: asMailTournament(t), fixedDeck: t.deck_policy === "fijo" }), promo: false };
     }
+    case "checkin": {
+      const [t] = await sql`
+        select t.name, t.code, t.starts_at, t.checkin_minutes, t.pace, t.status, g.status as reg_status
+        from public.tournaments t join public.registrations g on g.tournament_id = t.id and g.user_id = ${uid}
+        where t.id = ${String(r.ref)}`;
+      // Ya hizo check-in, se dio de baja o el torneo ya empezó: no sale.
+      if (!t || t.status !== "registration" || t.reg_status !== "registered" || new Date(t.starts_at as string).getTime() <= Date.now()) return null;
+      return { mail: checkinMail({ username: String(u.username), siteUrl: SITE, tournament: asMailTournament(t) }), promo: false };
+    }
     case "hoy": {
       if (u.wants === false) return null;
       const ts = await sql`
@@ -90,7 +99,7 @@ Deno.serve(async () => {
   const rows = await sql`
     update public.email_outbox set attempts = attempts + 1, send_after = now() + interval '10 minutes'
     where id in (select id from public.email_outbox where status = 'pending' and send_after <= now()
-                 order by (kind = 'boletin'), id limit 25 for update skip locked)
+                 order by (kind <> 'checkin'), (kind = 'boletin'), id limit 25 for update skip locked)
     returning id, user_id, kind, ref, attempts`;
   let sent = 0, failed = 0, skipped = 0;
   for (const r of rows) {

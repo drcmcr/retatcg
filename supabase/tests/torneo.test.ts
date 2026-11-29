@@ -603,3 +603,24 @@ describe("avisos al staff", () => {
     expect(await avisos()).toHaveLength(5);
   });
 });
+
+describe("correo de check-in", () => {
+  it("sale al abrir el check-in, una vez, solo a quien tiene lugar y no lo ha hecho", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const start = new Date(Date.now() + 26 * 3_600_000);
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Checkin", category: "casual", format: "swiss", swiss_rounds: 1, starts_at: start.toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const [a, b] = [await newUser("chk1"), await newUser("chk2")];
+    for (const u of [a, b]) await as(u, (tx) => tx`select public.register(${id})`);
+    await sql`update public.registrations set status = 'checked_in' where tournament_id = ${id} and user_id = ${b}`;
+    const at = (min: number) => new Date(start.getTime() - min * 60_000);
+    await sql`select public._checkin_mails(${at(45)})`;   // antes de abrir
+    expect(await sql`select 1 from public.email_outbox where kind = 'checkin' and ref = ${id}`).toHaveLength(0);
+    await sql`select public._checkin_mails(${at(29)})`;
+    await sql`select public._checkin_mails(${at(20)})`;
+    const rows = await sql`select user_id from public.email_outbox where kind = 'checkin' and ref = ${id}`;
+    expect(rows.map((r) => r.user_id)).toEqual([a]);
+  });
+});

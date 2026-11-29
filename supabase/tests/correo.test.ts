@@ -60,3 +60,13 @@ describe("correos recurrentes (plantillas)", () => {
     expect(w.text).toContain(unsub);
   });
 });
+
+describe("correo de check-in (plantilla)", () => {
+  it("lleva a la pantalla de check-in con la hora límite", async () => {
+    const { checkinMail } = await import("../functions/mail/template");
+    const m = checkinMail({ username: "Aaron", siteUrl: SITE, tournament: { name: "Reta Zero", code: "RETA-31", startsAt: "2026-11-30T00:00:00Z", checkinMinutes: 30, pace: "en_vivo", status: "registered" } });
+    expect(m.subject).toBe("Ya abrió el check-in de Reta Zero");
+    expect(m.html).toContain(`${SITE}/torneo/RETA-31/checkin`);
+    expect(m.html).toContain("18:00");
+  });
+});
