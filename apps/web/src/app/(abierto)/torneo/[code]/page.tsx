@@ -42,6 +42,16 @@ export default async function Torneo({ params, searchParams }: { params: Promise
   const rest = describeRestrictions(t.restrictions);
   const effPolicy = t.deck_policy === "libre" && rest.length ? "por_ronda" : t.deck_policy;
   const myMatch = mine ? matches.filter((m) => m.a === mine.id || m.b === mine.id).at(-1) : undefined;
+  // Mi mazo declarado (el más reciente) con su captura, para verlo aquí mismo.
+  let myDeck: { round: number; archetype: string; status: string; img: string | null } | null = null;
+  if (mine && effPolicy !== "libre") {
+    const { data: d } = await supabase.from("deck_declarations").select("round,archetype,screenshot,status")
+      .eq("registration_id", mine.id).order("round", { ascending: false }).limit(1).maybeSingle();
+    if (d) {
+      const { data: u } = await supabase.storage.from("capturas").createSignedUrl(d.screenshot, 3600);
+      myDeck = { round: d.round, archetype: d.archetype, status: d.status, img: u?.signedUrl ?? null };
+    }
+  }
   // Torneo terminado: la tabla muestra primero el resultado final (incluye el top cut).
   const { data: finals } = t.status === "finished" && tab === "tabla"
     ? await supabase.from("results").select("registration_id,placement,wins,losses,draws").eq("tournament_id", t.id).order("placement")
@@ -212,6 +222,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
           me={me ? { id: me.id } : null}
           reg={mine ? { status: mine.status, checked_in_at: mine.checked_in_at } : null}
           matchId={myMatch?.id}
+          deck={myDeck}
         />}
       </div>
     </main>

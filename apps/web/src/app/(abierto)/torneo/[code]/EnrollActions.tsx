@@ -13,9 +13,37 @@ type Props = {
   me: { id: string } | null;
   reg: { status: string; checked_in_at?: string | null } | null;
   matchId?: string;
+  deck?: { round: number; archetype: string; status: string; img: string | null } | null;
 };
 
-export function EnrollActions({ t, me, reg, matchId }: Props) {
+const DECK_ST: Record<string, { tone: "ok" | "warn" | "err" | "cyan"; icon: "check" | "clock" | "warn"; label: string }> = {
+  unreviewed: { tone: "cyan", icon: "clock", label: "Por revisar" },
+  approved: { tone: "ok", icon: "check", label: "Aprobado" },
+  infraction: { tone: "err", icon: "warn", label: "Con infracción: corrígelo" },
+};
+
+/** Mi mazo declarado: captura, arquetipo y estado de revisión. */
+function MyDeck({ deck, href, canChange }: { deck: NonNullable<Props["deck"]>; href: string; canChange: boolean }) {
+  const st = DECK_ST[deck.status] ?? DECK_ST.unreviewed!;
+  return (
+    <div className="box n4 col" style={{ gap: 10 }}>
+      <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+        <span className="lbl" style={{ fontSize: 16 }}>Tu mazo{deck.round > 0 ? ` · ronda ${deck.round}` : ""}</span>
+        <Status tone={st.tone} icon={st.icon}>{st.label}</Status>
+      </div>
+      <b style={{ fontSize: 18 }}>{deck.archetype}</b>
+      {deck.img && (
+        <a href={deck.img} target="_blank" rel="noopener noreferrer" aria-label="Ver la captura de tu mazo en grande">
+          {/* eslint-disable-next-line @next/next/no-img-element -- captura privada con enlace firmado */}
+          <img src={deck.img} alt={`Captura de tu mazo: ${deck.archetype}`} style={{ width: "100%", maxHeight: 360, objectFit: "contain", background: "var(--bg)", display: "block" }} />
+        </a>
+      )}
+      {canChange && <Link href={href} className="btn g sm"><Icon name="edit" size={18} />Cambiar mazo</Link>}
+    </div>
+  );
+}
+
+export function EnrollActions({ t, me, reg, matchId, deck }: Props) {
   const [sheet, setSheet] = useState(false);
   const [accept, setAccept] = useState(false);
   const { run, pending } = useAction();
@@ -42,7 +70,8 @@ export function EnrollActions({ t, me, reg, matchId }: Props) {
     return (
       <>
         {matchId && <Link href={`/mesa/${matchId}`} className="btn p"><Icon name="play" size={20} />Ir a mi mesa</Link>}
-        {t.policy === "por_ronda" && <Link href={`/torneo/${t.code}/mazo`} className="btn s">Declarar mazo para la siguiente ronda</Link>}
+        {deck && <MyDeck deck={deck} href={`/torneo/${t.code}/mazo`} canChange={false} />}
+        {t.policy === "por_ronda" && <Link href={`/torneo/${t.code}/mazo`} className="btn c"><Icon name="ticket" size={20} />Declarar mazo para la siguiente ronda</Link>}
         <ActionButton className="btn d sm" action={() => dropTournament(t.id)} confirm="¿Retirarte del torneo? Ya no te emparejarán, no puedes volver y cada ronda suiza que falte cuenta como derrota para tu PR." ok="Te retiraste del torneo.">Retirarme del torneo</ActionButton>
       </>
     );
@@ -61,12 +90,14 @@ export function EnrollActions({ t, me, reg, matchId }: Props) {
         {reg!.status === "waitlist" && t.pace !== "ventana" && (
           <span className="xs">Si alguien no hace check-in, su lugar pasa al primero en espera que sí lo hizo.</span>
         )}
-        {t.policy !== "libre" && <Link href={`/torneo/${t.code}/mazo`} className="btn s">Declarar mazo</Link>}
-        {needsCheckin && checkinOpen && <Link href={`/torneo/${t.code}/checkin`} className="btn p">Hacer check-in</Link>}
+        {needsCheckin && checkinOpen && <Link href={`/torneo/${t.code}/checkin`} className="btn p"><Icon name="check" size={20} />Hacer check-in</Link>}
+        {t.policy !== "libre" && (deck
+          ? <MyDeck deck={deck} href={`/torneo/${t.code}/mazo`} canChange />
+          : <Link href={`/torneo/${t.code}/mazo`} className="btn w"><Icon name="warn" size={20} />Declarar mazo (obligatorio)</Link>)}
         {needsCheckin && !checkinOpen && (
           <span className="xs" style={{ textAlign: "center" }}>El check-in abre {t.checkin_minutes} min antes: {fmtDateTime(new Date(new Date(t.starts_at).getTime() - t.checkin_minutes * 60_000))}. Si no lo haces, cuenta como falta.</span>
         )}
-        <ActionButton className="btn s" action={() => unregister(t.id)} confirm="¿Liberar tu lugar? Si te das de baja antes de que empiece, no cuenta como falta." ok="Liberaste tu lugar. Gracias por avisar.">Ya no puedo ir</ActionButton>
+        <ActionButton className="btn d" action={() => unregister(t.id)} confirm="¿Liberar tu lugar? Si te das de baja antes de que empiece, no cuenta como falta." ok="Liberaste tu lugar. Gracias por avisar.">Ya no puedo ir</ActionButton>
       </>
     );
   }
