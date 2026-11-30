@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { deletePush, pushPublicKey, savePush } from "@/actions/profile";
 import { useToast } from "@/components/client";
 import { Icon } from "@/components/Icon";

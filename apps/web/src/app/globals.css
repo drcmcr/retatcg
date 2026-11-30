@@ -351,14 +351,102 @@ a.li:hover, button.li:hover { background: #22222C; }
 .pager a.next { text-align: right; grid-column: 2; }
 .pager small { font: 400 15px var(--f-px); text-transform: uppercase; color: var(--ink-2); }
 
-/* ---------- movimiento ---------- */
-@media (prefers-reduced-motion: no-preference) {
-  .pulse { animation: pulse 2.4s ease-in-out infinite; }
-  .fade-in { animation: fadein .25s ease-out; }
+/* ---------- movimiento ----------
+   Lenguaje: lo funcional se mueve suave y corto (aparece, se abre, responde al toque); los momentos
+   de marca caen "en pixeles", con pasos (steps) como en una consola portátil.
+   Solo transform/translate/scale y opacity. Nada de animar sombras, tamaños, desenfoques ni filtros.
+   Niveles en <html data-motion>: full (todo), lite (gama baja: solo lo funcional, más corto), off (nada). */
+:root {
+  --t-press: 90ms;
+  --t-fast: 160ms;
+  --t-base: 220ms;
+  --t-slow: 300ms;
+  --t-show: 560ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.5, 0, .75, 0);
+  --ease-pop: cubic-bezier(.34, 1.45, .64, 1);
+  --steps: steps(5, jump-end);
 }
-@keyframes pulse { 50% { box-shadow: 3px 3px 0 var(--violet), 0 0 0 6px rgba(170, 255, 1, .18); } }
-@keyframes fadein { from { opacity: 0; transform: translateY(6px); } }
-:root[data-reduce-motion=true] .pulse, :root[data-reduce-motion=true] .fade-in { animation: none; }
+:root[data-motion=lite] { --t-base: 160ms; --t-slow: 200ms; }
+
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-rise { from { opacity: 0; translate: 0 8px; } }
+@keyframes m-sheet { from { translate: 0 100%; } }
+@keyframes m-drop { from { opacity: 0; translate: 0 -14px; } }
+@keyframes m-pop { from { scale: .4; opacity: 0; } }
+@keyframes m-stamp { from { scale: 1.7; opacity: 0; } 60% { opacity: 1; } }
+@keyframes m-land { from { scale: 1.05; opacity: 0; translate: 0 -6px; } 50% { opacity: 1; } }
+@keyframes m-ring { from { opacity: .7; scale: .92; } 70%, to { opacity: 0; scale: 1.28; } }
+@keyframes m-burst { from { transform: translate(-50%, -50%); opacity: 1; } to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.3); opacity: 0; } }
+@keyframes m-shine { from { translate: -120% 0; } to { translate: 220% 0; } }
+@keyframes m-blink { 50% { opacity: .35; } }
+
+/* Respuesta al toque (full y lite). */
+:root:is([data-motion=full], [data-motion=lite]) .btn { transition: transform var(--t-press) var(--ease-out), box-shadow var(--t-press) var(--ease-out); }
+/* El botón principal "se hunde" en su sombra violeta. */
+:root:is([data-motion=full], [data-motion=lite]) .btn.p:active:not([disabled]) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--violet); }
+:root:is([data-motion=full], [data-motion=lite]) :is(.ib, .chip, .li, .seg > *, .nav a, .chap, .reg > summary):active { scale: .97; }
+:root:is([data-motion=full], [data-motion=lite]) :is(.ib, .chip, .li, .seg > *, .nav a, .chap) { transition: scale var(--t-press) var(--ease-out); }
+:root:is([data-motion=full], [data-motion=lite]) .nav a[aria-current=page] svg { animation: m-pop var(--t-base) var(--ease-pop); }
+:root:is([data-motion=full], [data-motion=lite]) .check input:checked + .cb svg,
+:root:is([data-motion=full], [data-motion=lite]) .cb.on svg { animation: m-pop var(--t-fast) var(--ease-pop); }
+:root:is([data-motion=full], [data-motion=lite]) [aria-pressed=true] > .mono:first-child { animation: m-pop var(--t-fast) var(--ease-pop); }
+
+/* Aparecer, hojas y avisos. */
+:root:is([data-motion=full], [data-motion=lite]) .fade-in { animation: m-rise var(--t-base) var(--ease-out) both; }
+:root:is([data-motion=full], [data-motion=lite]) .sheet-back { animation: m-fade var(--t-fast) linear both; }
+:root:is([data-motion=full], [data-motion=lite]) .sheet, :root:is([data-motion=full], [data-motion=lite]) .sheet.fade-in { animation: m-sheet var(--t-slow) var(--ease-out) both; }
+:root:is([data-motion=full], [data-motion=lite]) .drawer { animation: m-fade var(--t-fast) linear both; }
+:root:is([data-motion=full], [data-motion=lite]) .toast, :root:is([data-motion=full], [data-motion=lite]) .toast.fade-in { animation: m-drop var(--t-base) var(--ease-pop) both; }
+:root:is([data-motion=full], [data-motion=lite]) details[open] > :not(summary) { animation: m-rise var(--t-base) var(--ease-out) both; }
+:root:is([data-motion=full], [data-motion=lite]) .steps i, :root:is([data-motion=full], [data-motion=lite]) .prog i { transition: background-color var(--t-base) linear; }
+/* Entradas escalonadas: style="--i: n" en cada pieza. */
+:root:is([data-motion=full], [data-motion=lite]) .m-rise { animation: m-rise var(--t-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms); }
+
+/* Botón central "lo que te toca": anillo que se expande (solo opacidad y escala; en lite se queda quieto). */
+.nav .ctr { position: relative; }
+.nav .ctr.pulse::before { content: ""; position: absolute; top: 0; left: 50%; width: 64px; height: 52px; margin-left: -32px; box-shadow: 0 0 0 3px var(--lime); opacity: .45; pointer-events: none; }
+:root[data-motion=full] .nav .ctr.pulse::before { animation: m-ring 2.4s var(--ease-out) infinite; }
+:root[data-motion=off] .nav .ctr.pulse::before { opacity: .45; }
+
+/* Momentos de marca (solo full; en lite aparecen con un fundido corto). */
+:root[data-motion=full] .m-stamp { animation: m-stamp var(--t-show) var(--steps) both; }
+:root[data-motion=lite] .m-stamp { animation: m-fade var(--t-fast) linear both; }
+/* Tarjetas que "aterrizan": poca escala para no salirse de la pantalla. */
+:root[data-motion=full] .m-land { animation: m-land 360ms steps(4, jump-end) both; }
+:root[data-motion=lite] .m-land { animation: m-fade var(--t-fast) linear both; }
+:root[data-motion=full] .m-blink { animation: m-blink 1s steps(2, jump-none) 3; }
+.burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2; }
+.burst i { position: absolute; left: 0; top: 0; animation: m-burst 640ms steps(8, jump-end) both; }
+.medal-new { position: relative; overflow: hidden; }
+:root[data-motion=full] .medal-new::after { content: ""; position: absolute; inset: 0; width: 40%; background: rgba(255, 255, 255, .55); translate: -120% 0; animation: m-shine 900ms steps(6, jump-end) 400ms 2; pointer-events: none; }
+
+/* Transiciones entre pantallas (View Transitions del navegador, vía <ViewTransition> de React).
+   La barra inferior y el resto de la página no se fotografían: solo el contenido de la pantalla. */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+/* Barra inferior y avisos: se quedan quietos y encima mientras cambia la pantalla (sin esto la foto de la pantalla vieja los tapa). */
+.app > .nav { view-transition-name: barra; }
+.toast { view-transition-name: aviso; }
+::view-transition-group(barra), ::view-transition-group(aviso) { animation: none; z-index: 10; }
+::view-transition-old(barra), ::view-transition-old(aviso) { display: none; }
+::view-transition-new(barra), ::view-transition-new(aviso) { animation: none; }
+::view-transition-old(.vt-fade) { animation: var(--t-fast) var(--ease-in) both m-fade reverse; }
+::view-transition-new(.vt-fade) { animation: var(--t-slow) var(--ease-out) 60ms both m-rise; }
+::view-transition-old(.vt-back) { animation: var(--t-fast) var(--ease-in) both vt-right reverse; }
+::view-transition-new(.vt-back) { animation: var(--t-slow) var(--ease-out) 40ms both vt-left; }
+::view-transition-old(.vt-tab) { animation: 120ms linear both m-fade reverse; }
+::view-transition-new(.vt-tab) { animation: var(--t-fast) linear 40ms both m-fade; }
+@keyframes vt-right { from { opacity: 0; translate: 40px 0; } }
+@keyframes vt-left { from { opacity: 0; translate: -40px 0; } }
+/* Gama baja: solo fundido corto, sin desplazamientos. */
+:root[data-motion=lite]::view-transition-old(*) { animation: 100ms linear both m-fade reverse; }
+:root[data-motion=lite]::view-transition-new(*) { animation: 140ms linear both m-fade; }
+:root[data-motion=off]::view-transition-old(*), :root[data-motion=off]::view-transition-new(*), :root[data-motion=off]::view-transition-group(*) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation: none !important; }
+}
+/* Sin JavaScript no hay data-motion: nada se mueve salvo lo nativo. */
 
 /* Vista previa del torneo (staff) */
 .pv { display: grid; grid-template-columns: minmax(0, 400px) auto; gap: 32px; align-items: start; }

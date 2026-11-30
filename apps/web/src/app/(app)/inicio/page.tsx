@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Countdown } from "@/components/client";
 import { HomeBar } from "@/components/HomeBar";
 import { HunterCard } from "@/components/HunterCard";

@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const supabase = await supabaseServer();
   after(async () => { await supabase.rpc("touch_seen"); });
   return (
-    <div className="app nav-pad" data-reduce-motion="false">
+    <div className="app nav-pad">
       {children}
       <BottomNav center={center} />
       <LiveRefresh channel={`yo-${me.id}`} watch={[{ table: "notifications", filter: `user_id=eq.${me.id}` }]} />

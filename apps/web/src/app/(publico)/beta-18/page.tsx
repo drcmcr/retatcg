@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Iso } from "@/components/Brand";
 
 export const metadata = { title: "Beta para mayores de 18" };

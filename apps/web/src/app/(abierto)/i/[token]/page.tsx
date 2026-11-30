@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { getMe, getUser } from "@/lib/auth";

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 import { dropTournament, register, unregister } from "@/actions/player";
 import { ActionButton, useAction } from "@/components/client";

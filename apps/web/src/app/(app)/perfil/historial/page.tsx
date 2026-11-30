@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Empty, TopBar } from "@/components/ui";
 import { requireMe } from "@/lib/auth";
 import { fmtDate, ordinal } from "@/lib/format";

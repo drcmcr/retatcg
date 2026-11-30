@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useEffect } from "react";
 import { reportError } from "@/components/ErrorReporter";
 import { Icon } from "@/components/Icon";

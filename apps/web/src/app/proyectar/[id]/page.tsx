@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Logo } from "@/components/Brand";
 import { requireTournamentStaff } from "@/lib/staff";
 import { fmtDateTime } from "@/lib/format";

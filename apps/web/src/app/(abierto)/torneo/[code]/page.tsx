@@ -1,5 +1,6 @@
 import { PrizeList } from "@/components/Prizes";
-import Link from "next/link";
+import Link from "@/components/Link";
+import { ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/client";
 import { Icon } from "@/components/Icon";
@@ -83,7 +84,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
       <span className="sm">{t.club ? `${t.club} · ` : ""}{fmtDateTime(t.starts_at)} · <span className="mono">{t.code}</span></span>
 
       <nav className="seg" aria-label="Secciones del torneo">
-        {TABS.map(([k, l]) => <Link key={k} href={`/torneo/${t.code}?pestana=${k}${q}`} aria-current={tab === k ? "page" : undefined}>{l}</Link>)}
+        {TABS.map(([k, l]) => <Link key={k} href={`/torneo/${t.code}?pestana=${k}${q}`} transitionTypes={["tab"]} aria-current={tab === k ? "page" : undefined}>{l}</Link>)}
       </nav>
 
       {t.announcement && (
@@ -92,6 +93,8 @@ export default async function Torneo({ params, searchParams }: { params: Promise
         </div>
       )}
 
+      {/* Cambiar de pestaña: el contenido se funde (misma pantalla, otro contenido). */}
+      <ViewTransition key={tab} enter="vt-tab" exit="vt-tab" default="none"><div className="col" style={{ gap: 14 }}>
       {tab === "info" && (
         <div className="col" style={{ gap: 6 }}>
           <div style={{ marginBottom: 10 }}><RulesList items={ruleItems} /></div>
@@ -142,7 +145,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
           <>
             <div className="chips">
               {rounds.map((r) => (
-                <Link key={r.id} href={`/torneo/${t.code}?pestana=rondas&ronda=${r.number}${q}`} className="chip o" aria-current={r.id === selected.id ? "page" : undefined}>
+                <Link key={r.id} href={`/torneo/${t.code}?pestana=rondas&ronda=${r.number}${q}`} transitionTypes={["tab"]} className="chip o" aria-current={r.id === selected.id ? "page" : undefined}>
                   {r.stage === "top" ? `Top R${r.number}` : `R${r.number}`}
                 </Link>
               ))}
@@ -228,6 +231,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
           </>
         );
       })()}
+      </div></ViewTransition>
 
       <p className="xs" style={{ color: "var(--ink-3)" }}>
         Torneo organizado por {t.club ? `${t.club}` : "su organizador"}, no por Reta. Reta y este torneo no están afiliados, patrocinados ni aprobados por The Pokémon Company ni Nintendo. Los premios los entrega quien organiza. <Link href="/legal/terminos" className="cyan">Términos</Link>

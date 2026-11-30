@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Icon } from "@/components/Icon";
 import { CATEGORY, PACE_LABEL, formatLabel } from "@/lib/game";
 import { fmtDateTime } from "@/lib/format";

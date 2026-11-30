@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useEffect, useMemo, useState } from "react";
 import {
   acceptTime, callJudge, claimNoShow, confirmResult, disputeResult, proposeTime, quickMessage, regenPassword, reportDisconnect, reportResult,
@@ -7,6 +7,7 @@ import {
 } from "@/actions/match";
 import { Countdown, CopyButton, useAction } from "@/components/client";
 import { Icon } from "@/components/Icon";
+import { Decode } from "@/components/Motion";
 import { Status } from "@/components/ui";
 import { fmtDateTime, fmtTime, relTime } from "@/lib/format";
 import { now } from "@/lib/time";
@@ -93,7 +94,7 @@ export function MesaClient(p: Props) {
               <div className="panel n4 col" style={{ gap: 6 }}>
                 <span className="lbl" style={{ fontSize: 16 }}>Contraseña de partida</span>
                 <div className="row between">
-                  <span className="mono lime" style={{ fontSize: 30, fontWeight: 700, letterSpacing: ".04em" }}>{p.password}</span>
+                  <Decode text={p.password} onceKey={m.id} className="mono lime" style={{ fontSize: 30, fontWeight: 700, letterSpacing: ".04em" }} />
                   <CopyButton text={p.password} label="Copiar" className="btn p sm" />
                 </div>
                 <span className="xs">En Pocket: Batalla, Partida privada. Escribe la contraseña tal cual, en mayúsculas.</span>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { TopBar } from "@/components/ui";
 
 export const metadata = { title: "Ayuda" };

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ActionButton } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { TournamentCard } from "@/components/TournamentCard";

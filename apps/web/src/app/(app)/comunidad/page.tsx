@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Identicon } from "@/components/Identicon";
 import { requireMe } from "@/lib/auth";
 import { fmtNum } from "@/lib/format";

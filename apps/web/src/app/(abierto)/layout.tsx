@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Logo } from "@/components/Brand";
 import { BottomNav } from "@/components/BottomNav";
 import { getMe } from "@/lib/auth";

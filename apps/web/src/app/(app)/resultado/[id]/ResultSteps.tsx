@@ -1,8 +1,9 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 import { HunterCard, type CardData } from "@/components/HunterCard";
 import { Medal } from "@/components/Medal";
+import { Burst, CountUp } from "@/components/Motion";
 import { CATEGORY, MEDAL_INFO, type MedalCode } from "@/lib/game";
 import { fmtNum } from "@/lib/format";
 
@@ -26,9 +27,13 @@ export function ResultSteps(p: Props) {
       {step === 1 && (
         <div className="panel n6 col fade-in" style={{ flex: 1, alignItems: "center", justifyContent: "center", textAlign: "center", gap: 8 }}>
           <span className="lbl">{p.tournament.name}</span>
-          <span className="px20 lime" style={{ fontSize: 120, lineHeight: 0.85 }}>{r.placement}<span style={{ fontFamily: "var(--f-ui)", fontSize: ".42em", fontWeight: 800, verticalAlign: ".95em" }}>.º</span></span>
-          <b className="t2">{r.placement === 1 ? "¡Campeón!" : p.tournament.top && r.placement <= p.tournament.top ? `Top ${p.tournament.top}` : `De ${r.players} jugadores`}</b>
-          <span className="mono" style={{ fontSize: 22 }}>{r.wins}-{r.losses}-{r.draws}</span>
+          {/* El lugar cae "en pixeles" desde la primera pintura (CSS: no espera a JavaScript). */}
+          <span className="px20 lime m-stamp" style={{ fontSize: 120, lineHeight: 0.85, position: "relative" }}>
+            {r.placement <= 3 && <Burst onceKey={`lugar-${p.tournament.code}`} count={r.placement === 1 ? 22 : 12} spread={r.placement === 1 ? 170 : 110} />}
+            {r.placement}<span style={{ fontFamily: "var(--f-ui)", fontSize: ".42em", fontWeight: 800, verticalAlign: ".95em" }}>.º</span>
+          </span>
+          <b className="t2 m-rise" style={{ "--i": 5 } as React.CSSProperties}>{r.placement === 1 ? "¡Campeón!" : p.tournament.top && r.placement <= p.tournament.top ? `Top ${p.tournament.top}` : `De ${r.players} jugadores`}</b>
+          <span className="mono m-rise" style={{ fontSize: 22, "--i": 6 } as React.CSSProperties}>{r.wins}-{r.losses}-{r.draws}</span>
         </div>
       )}
       {step === 2 && (
@@ -36,7 +41,7 @@ export function ResultSteps(p: Props) {
           <span className="lbl">Tus PR</span>
           <div className="row between" style={{ alignItems: "baseline" }}>
             <span className="mono muted">{fmtNum(p.pr.before)} →</span>
-            <span className="mono lime" style={{ fontSize: 40, fontWeight: 700 }}>{fmtNum(p.pr.now)}</span>
+            <CountUp from={p.pr.before} to={p.pr.now} ms={900} format={fmtNum} onceKey={`pr-${p.tournament.code}`} className="mono lime" style={{ fontSize: 40, fontWeight: 700 }} />
           </div>
           {p.breakdown.eligible ? (
             <div className="col sm" style={{ gap: 4 }}>
@@ -55,9 +60,9 @@ export function ResultSteps(p: Props) {
       )}
       {step === 3 && (
         <div className="panel n6 col fade-in" style={{ flex: 1, justifyContent: "center", gap: 12, textAlign: "center" }}>
-          <span className="px20 lime" style={{ fontSize: 40, lineHeight: 1 }}>{p.rank.up ? "¡A la caza!" : "¡Medalla nueva!"}</span>
+          <span className="px20 lime m-stamp" style={{ fontSize: 40, lineHeight: 1 }}>{p.rank.up ? "¡A la caza!" : "¡Medalla nueva!"}</span>
           {p.rank.up && <span className="sm">Subiste a {p.rank.nowName}</span>}
-          <div style={{ textAlign: "left" }}><HunterCard d={p.card} /></div>
+          <div className="m-rise" style={{ textAlign: "left", "--i": 3 } as React.CSSProperties}><HunterCard d={p.card} /></div>
           {r.newMedals.map((m) => (
             <div key={m} className="box n4 row" style={{ textAlign: "left" }}>
               <Medal code={m as MedalCode} size={44} state="new" />
@@ -80,5 +85,5 @@ export function ResultSteps(p: Props) {
 }
 
 function Line({ l, v, strong }: { l: string; v: number; strong?: boolean }) {
-  return <div className="row between"><span className="mono" style={strong ? { color: "var(--lime)" } : undefined}>{l}</span><b className="mono" style={{ color: strong ? "var(--lime)" : "var(--ink)" }}>{v >= 0 ? "+" : ""}{v}</b></div>;
+  return <div className="row between m-rise" style={{ "--i": strong ? 6 : 2 } as React.CSSProperties}><span className="mono" style={strong ? { color: "var(--lime)" } : undefined}>{l}</span><b className="mono" style={{ color: strong ? "var(--lime)" : "var(--ink)" }}>{v >= 0 ? "+" : ""}{v}</b></div>;
 }

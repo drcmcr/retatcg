@@ -1,7 +1,8 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Countdown, LiveRefresh } from "@/components/client";
 import { Icon } from "@/components/Icon";
+import { Burst, Reveal } from "@/components/Motion";
 import { Identicon } from "@/components/Identicon";
 import { requireMe } from "@/lib/auth";
 import { fmtDateTime, ordinal } from "@/lib/format";
@@ -73,17 +74,20 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
       <main className="screen">
         <LiveRefresh channel={`mesa-${m.id}`} watch={[...watch, { table: "matches", filter: `tournament_id=eq.${t.id}` }]} />
         <Header title={`Ronda ${round.number} terminada`} />
+        <div style={{ position: "relative" }}>
+        {won && <Burst onceKey={`gane-${m.id}`} at={{ left: "86%" }} />}
         <div className={`box n4 row between ${won ? "edge-l" : ""}`}>
           <div className="col" style={{ gap: 2 }}>
             <b>{m.double_loss ? "Derrota doble" : draw ? `Empate con ${regName(rivalReg)}` : won ? `Ganaste a ${regName(rivalReg)}` : `Perdiste con ${regName(rivalReg)}`}</b>
             <span className="xs">Mesa {m.table_no} · {m.confirmed_how === "auto" ? "confirmado automáticamente" : m.confirmed_how === "juez" ? "decisión del juez" : m.confirmed_how === "plazo" ? "por plazo vencido" : m.confirmed_how === "ausencia" ? "por ausencia del rival" : "confirmado"}</span>
           </div>
-          <span className="px20" style={{ fontSize: 40 }}>{mine}-{theirs}</span>
+          <span className={`px20 m-stamp ${won ? "lime" : ""}`} style={{ fontSize: 40 }}>{mine}-{theirs}</span>
+        </div>
         </div>
         {me1 && (
           <div className="row" style={{ gap: 10 }}>
-            <div className="k n4 grow"><b>{ordinal(me1.rank)}</b><span>Lugar provisional</span></div>
-            <div className="k n4 grow"><b className="lime">{me1.matchPoints}</b><span>Puntos</span></div>
+            <div className="k n4 grow m-rise" style={{ "--i": 1 } as React.CSSProperties}><b>{ordinal(me1.rank)}</b><span>Lugar provisional</span></div>
+            <div className="k n4 grow m-rise" style={{ "--i": 2 } as React.CSSProperties}><b className="lime">{me1.matchPoints}</b><span>Puntos</span></div>
           </div>
         )}
         {next ? (
@@ -135,7 +139,7 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         window={t.pace.kind === "ventana"}
       />
       {isStaff && <div className="banner warn n4">Vista del staff: {regName(byId.get(m.a))} vs {regName(byId.get(m.b))}</div>}
-      <div className="box n4 col" style={{ gap: 10 }}>
+      <Reveal onceKey={`mesa-${m.id}`} className="box n4 col" style={{ gap: 10 }}>
         <div className="row">
           <Identicon seed={rivalReg?.user_id ?? rivalReg?.id} size={44} />
           <div className="grow col" style={{ gap: 0 }}>
@@ -143,7 +147,7 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
             <span className="xs">{rivalReg?.user_id ? `${rivalRank.name} ${rivalRank.division}` : "Invitado"} · {rivalRecord}</span>
           </div>
         </div>
-      </div>
+      </Reveal>
       <div className="box n4 col" style={{ gap: 4, boxShadow: "inset 3px 0 0 var(--cyan)" }} role="note">
         <b style={{ color: "var(--ink)" }}>{round.stage === "top" ? "Top cut · " : ""}{bestOfText(round.best_of).replace(/^./, (c) => c.toUpperCase())}.</b>
         <span className="sm">{deckRuleText(effectiveDeckPolicy(t))}</span>

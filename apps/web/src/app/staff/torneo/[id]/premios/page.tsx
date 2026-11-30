@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ActionButton, CopyButton, LiveRefresh } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { Empty, Status } from "@/components/ui";

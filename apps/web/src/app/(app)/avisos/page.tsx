@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Icon, type IconName } from "@/components/Icon";
 import { Empty, TopBar } from "@/components/ui";
 import { requireMe } from "@/lib/auth";

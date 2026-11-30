@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/Icon";
 import type { Center } from "@/lib/queries";
@@ -16,7 +16,7 @@ export function BottomNav({ center }: { center: Center }) {
   const item = (i: (typeof ITEMS)[number]) => {
     const on = i.match.test(path);
     return (
-      <Link key={i.href} href={i.href} className={on ? "on" : ""} aria-current={on ? "page" : undefined}>
+      <Link key={i.href} href={i.href} className={on ? "on" : ""} aria-current={on ? "page" : undefined} transitionTypes={["nav-tab"]}>
         <Icon name={i.icon} size={24} />
         <span>{i.label}</span>
       </Link>
@@ -26,8 +26,8 @@ export function BottomNav({ center }: { center: Center }) {
     <nav className="nav" aria-label="Navegación principal">
       {item(ITEMS[0]!)}
       {item(ITEMS[1]!)}
-      <Link href={center.href} className={`ctr ${center.idle ? "idle" : ""}`}>
-        <b className={`n4 ${center.pulse ? "pulse" : ""}`}><Icon name={center.icon} size={26} weight={2.4} /></b>
+      <Link href={center.href} className={`ctr ${center.idle ? "idle" : ""} ${center.pulse ? "pulse" : ""}`}>
+        <b className="n4"><Icon name={center.icon} size={26} weight={2.4} /></b>
         <span>{center.label}</span>
       </Link>
       {item(ITEMS[2]!)}

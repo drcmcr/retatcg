@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { LiveRefresh } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { Empty, Status, TopBar } from "@/components/ui";

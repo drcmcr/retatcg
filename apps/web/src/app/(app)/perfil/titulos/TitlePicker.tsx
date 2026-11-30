@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { MEDAL_TITLES } from "@reta/torneo";
 import { setTitle } from "@/actions/profile";
 import { useAction } from "@/components/client";

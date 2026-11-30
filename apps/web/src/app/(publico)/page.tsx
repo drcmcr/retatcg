@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import { Iso, Logo } from "@/components/Brand";
 import { FINAL_INVITE_MEDALS, LEGEND_SLOTS, LEGEND_THRESHOLD, MedalGrid, PACES, PRTable, RankLadder, SectionList } from "@/components/Explainers";

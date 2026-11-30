@@ -1,5 +1,5 @@
 // Guía de Reta: un capítulo por tema. Los números de PR, rangos y medallas vienen del motor.
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { ReactNode } from "react";
 import { FINAL_INVITE_MEDALS, LEGEND_SLOTS, LEGEND_THRESHOLD, MedalGrid, PACES, PR_RULES, PRTable, RankLadder, SectionList } from "@/components/Explainers";
 import { Icon } from "@/components/Icon";

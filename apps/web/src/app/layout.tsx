@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import { ToastProvider } from "@/components/client";
 import { ServiceWorker } from "@/components/Push";
 import { ErrorReporter } from "@/components/ErrorReporter";
+import { MotionTier } from "@/components/Motion";
+import { MOTION_BOOT } from "@/lib/motion";
 import "./globals.css";
 
 const bricolage = localFont({ src: "../fonts/bricolage.woff2", variable: "--font-bricolage", weight: "200 800", display: "swap" });
@@ -35,9 +37,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es-MX" className={`${bricolage.variable} ${jersey15.variable} ${jersey20.variable} ${jetbrains.variable}`}>
+    <html lang="es-MX" className={`${bricolage.variable} ${jersey15.variable} ${jersey20.variable} ${jetbrains.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Nivel de movimiento (full / lite / off) antes de pintar: sin saltos al cargar. */}
+        <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT }} />
+      </head>
       <body>
         <ToastProvider>{children}</ToastProvider>
+        <MotionTier />
         <ServiceWorker />
         <ErrorReporter />
       </body>

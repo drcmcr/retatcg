@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 
@@ -6,7 +6,7 @@ export function TopBar({ title, back, right }: { title?: string; back?: string |
   return (
     <div className="tb">
       {back !== false && (
-        <Link href={back ?? "/"} className="ib" aria-label="Volver">
+        <Link href={back ?? "/"} className="ib" aria-label="Volver" transitionTypes={["nav-back"]}>
           <Icon name="back" />
         </Link>
       )}
