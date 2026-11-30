@@ -27,6 +27,9 @@ export default async function Perfil() {
         <Stat value={`${w}-${l}-${d}`} label="Récord" />
         <Stat value={best ? ordinal(best) : "—"} label="Mejor" tone="lime" />
       </div>
+      {(me.isOrganizer || me.roles.length > 0) && (
+        <Link href="/staff" className="btn v n4"><Icon name="shield" size={20} />Panel del staff</Link>
+      )}
       <div className="list">
         {[["/perfil/medallas", "star", "Medallas", `${me.medals.length} de 8 esta temporada`], ["/perfil/titulos", "flag", "Títulos", "Elige el que muestras"], ["/perfil/rangos", "chart", "Rangos y temporada", pos ? `#${pos} en el ranking` : ""],
           ["/perfil/historial", "list", "Historial de torneos", ""], ["/perfil/estadisticas", "chart", "Estadísticas", ""], ["/perfil/editar", "edit", "Editar perfil", ""], ["/guia", "doc", "Guía de Reta", "Cómo funciona todo"]].map(([href, ic, l, sub]) => (
@@ -36,9 +39,6 @@ export default async function Perfil() {
             <Icon name="right" size={20} />
           </Link>
         ))}
-        {(me.isOrganizer || me.roles.length > 0) && (
-          <Link href="/staff" className="li n4"><span className="avatar n4" style={{ background: "var(--violet)", color: "var(--white)" }}><Icon name="gear" /></span><span className="grow"><span className="ttl">Panel del staff</span><span className="xs">Torneos que organizas o arbitras</span></span><Icon name="right" size={20} /></Link>
-        )}
       </div>
     </main>
   );
