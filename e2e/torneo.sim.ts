@@ -32,8 +32,10 @@ test("torneo completo en vivo", async ({ browser }, info) => {
   const t0 = Date.now();
 
   // ───── Crear y publicar ─────
+  const tag = uniq(); // las opciones de premio llevan la marca de esta corrida (la cuenta puede tener premios de corridas anteriores)
+  const opt = (x: string) => `Opción ${x} ${tag}`;
   const t = await createTournament({
-    name: `Sim Interprimates ${uniq()}`, club: "Interprimates", category: "comunitario", format: "swiss_topcut",
+    name: `Sim Interprimates ${tag}`, club: "Interprimates", category: "comunitario", format: "swiss_topcut",
     swiss_rounds: 3, top_cut: 4, swiss_best_of: 3, top_best_of: 3, capacity: 8, startsInMinutes: 10,
     deck_policy: "por_ronda", restrictions: { allowedArchetypes: DECKS }, auto_advance: true, noshow_minutes: 10,
     prize_list: [
@@ -41,7 +43,7 @@ test("torneo completo en vivo", async ({ browser }, info) => {
       { place: "1", kind: "fisico", detail: "Sticker de campeón" },
       { place: "1", kind: "carta", detail: "Carta ★★ que elija el campeón", choice: "libre" },
       { place: "2", kind: "dinero", detail: "$50 MXN" },
-      { place: "2", kind: "carta", detail: "Carta ★★ de la colección", choice: "lista", options: ["Opción A ★★", "Opción B ★★", "Opción C ★★"] },
+      { place: "2", kind: "carta", detail: "Carta ★★ de la colección", choice: "lista", options: [opt("A"), opt("B"), opt("C")] },
       { place: "3", kind: "dinero", detail: "$50 MXN" },
     ],
   });
@@ -187,12 +189,12 @@ test("torneo completo en vivo", async ({ browser }, info) => {
     p2.on("dialog", (d) => void d.accept()); // "¿Eliges …? Ya no se puede cambiar."
     await screen("Mis premios (2.º lugar): elige de la lista desde la app", p2, async () => {
       await p2.goto("/premios");
-      await p2.getByRole("radio", { name: "Opción B ★★" }).click();
+      await p2.getByRole("radio", { name: opt("B") }).click();
       await p2.getByRole("button", { name: "Elegir este premio" }).click();
       await expect(p2.getByRole("status").filter({ hasText: "Le avisamos al organizador" })).toBeVisible();
     });
     const { data: chosen } = await db.from("prize_awards").select("choice").eq("tournament_id", t.id).eq("choice_mode", "lista").single();
-    note("La elección quedó guardada", chosen?.choice === "Opción B ★★", chosen?.choice);
+    note("La elección quedó guardada", chosen?.choice === opt("B"), chosen?.choice);
     const libre = awards!.find((a) => a.choice_mode === "libre")!;
     await call(champ, "choose_prize", { p_award: libre.id, p_choice: "Carta Legendaria ★★" });
     await call("org", "prize_step", { p_award: libre.id, p_step: "enviado" });
