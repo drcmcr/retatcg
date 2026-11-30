@@ -417,3 +417,34 @@ a.li:hover, button.li:hover { background: #22222C; }
 .reg-actions > .btn { width: 100%; }
 .reg-actions > .btn.p, .reg-actions > .btn.p:active { box-shadow: none; }
 .reg-actions > .btn.d { grid-column: 1 / -1; }
+
+/* ---------- crear/editar torneo: pasos y tarjetas ---------- */
+.tform { display: flex; flex-direction: column; gap: 14px; max-width: 680px; }
+.steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.steps > button { min-height: 44px; display: flex; flex-direction: column; gap: 6px; padding: 0; background: none; border: 0; color: var(--ink-2); font: 600 12px/1.2 var(--f-ui); text-align: left; cursor: pointer; }
+.steps > button::before { content: ""; height: 6px; background: var(--line); }
+.steps > .done::before, .steps > .on::before { background: var(--lime); }
+.steps > .on { color: var(--ink); }
+@media (max-width: 640px) { .steps .l { font-size: 0; } .steps .l .mono { font-size: 13px; } }
+.fcard { display: flex; flex-direction: column; gap: 10px; }
+.fcard h3 { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+.opts { display: grid; gap: 4px; background: var(--card); padding: 4px; box-shadow: inset 0 0 0 1px var(--line); }
+.opts > button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 8px; border: 0; background: transparent; color: var(--ink-3); font: 600 15px/1.2 var(--f-ui); text-align: center; cursor: pointer; }
+.opts > [aria-checked=true] { background: var(--lime); color: var(--bg); font-weight: 800; }
+.opts > button:disabled { cursor: not-allowed; color: var(--ink-2); }
+.cnt { width: 48px; min-height: 48px; padding: 0; }
+.cnt-v { width: 72px; text-align: center; font-size: 22px; font-weight: 700; }
+.tog { display: flex; gap: 12px; align-items: center; width: 100%; padding: 0; background: none; border: 0; color: var(--ink); font: inherit; cursor: pointer; }
+.tog .sm { color: var(--ink-2); }
+.tog-k { width: 52px; height: 30px; flex: none; padding: 3px; display: flex; box-shadow: inset 0 0 0 1.5px var(--line); background: var(--line-soft); justify-content: flex-start; }
+.tog-k > span { width: 24px; height: 24px; display: grid; place-items: center; background: var(--ink-3); color: var(--lime); }
+.tog[aria-checked=true] .tog-k { background: var(--lime); box-shadow: none; justify-content: flex-end; }
+.tog[aria-checked=true] .tog-k > span { background: var(--bg); }
+.fmore > summary, .fsec > summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.fmore > summary::-webkit-details-marker, .fsec > summary::-webkit-details-marker { display: none; }
+.fmore[open] > summary > svg:last-child, .fsec[open] > summary > svg:last-child { transform: rotate(90deg); }
+.fsec > summary b { font-size: 17px; color: var(--ink); }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tform-foot { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 3; background: var(--card); padding: 12px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 0 0 1px var(--line-soft); }
+.tform-foot .row > .btn { flex: 1; }
+@media (prefers-reduced-motion: no-preference) { .fmore > summary > svg:last-child, .fsec > summary > svg:last-child { transition: transform .15s; } }

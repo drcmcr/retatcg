@@ -18,6 +18,7 @@ const PATHS = {
   wifioff: "<path d=\"M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M19 13a10 10 0 0 0-2.4-1.7M2 9.5a15 15 0 0 1 4.5-2.6M22 9.5a15 15 0 0 0-11-3.6\"/><circle cx=\"12\" cy=\"20\" r=\"1\"/>",
   search: "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-4-4\"/>",
   plus: "<path d=\"M12 5v14M5 12h14\"/>",
+  minus: "<path d=\"M5 12h14\"/>",
   qr: "<path d=\"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2h-2\"/>",
   cal: "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>",
   share: "<path d=\"M12 15V3M7 8l5-5 5 5\"/><path d=\"M5 12v9h14v-9\"/>",
