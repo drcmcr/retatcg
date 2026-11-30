@@ -60,6 +60,7 @@ export default async function PremiosStaff({ params }: { params: Promise<{ id: s
               {!a.delivered_at && (
                 <div className="reg-actions">
                   {a.kind === "carta" && !a.sent_at && !a.is_guest && <ActionButton className="btn c" action={prizeStep} args={[a.id, "enviado"]} ok="Le avisamos al ganador.">Solicitud enviada</ActionButton>}
+                  {a.kind !== "carta" && !a.sent_at && !a.is_guest && <ActionButton className="btn c" action={prizeStep} args={[a.id, "contactado"]} ok="Le avisamos al ganador.">Ya contacté al ganador</ActionButton>}
                   <ActionButton className="btn p" action={prizeStep} args={[a.id, "entregado"]} ok="Marcado como entregado." disabled={a.choice_mode !== "none" && !a.chosen_at}
                     confirm={`¿Marcar como entregado: ${awardLabel(a)}? Se le pide al ganador que lo confirme.`}>Premio entregado</ActionButton>
                 </div>

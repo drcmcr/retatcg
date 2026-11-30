@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionButton, Countdown, LiveRefresh } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { Stat } from "@/components/ui";
-import { cancelTournament, nextRound, publishTournament, roundClock, staffMatch, startTournament } from "@/actions/staff";
+import { cancelTournament, nextRound, publishTournament, roundClock, setRoundHold, staffMatch, startTournament } from "@/actions/staff";
 import { CATEGORY, PACE_LABEL, formatLabel, lockedOnPublish, publishConfirm } from "@/lib/game";
 import { fmtDateTime } from "@/lib/format";
 import { requireTournamentStaff } from "@/lib/staff";
@@ -32,6 +32,7 @@ export default async function Control({ params }: { params: Promise<{ id: string
   const pending = current.filter((m) => m.status !== "confirmed").length;
   const checked = regs.filter((r) => r.status === "checked_in").length;
   const registered = regs.filter((r) => ["registered", "checked_in"].includes(r.status)).length;
+  const autoOn = t.auto_advance && t.pace.kind !== "ventana";
   const late = round?.ends_at && new Date(round.ends_at).getTime() < now();
   const order = (s: string) => ["disputed", "reported", "pending", "scheduled", "playing", "confirmed"].indexOf(s);
   const sorted = [...current].sort((a, b) => order(a.status) - order(b.status) || a.table_no - b.table_no);
@@ -170,9 +171,22 @@ export default async function Control({ params }: { params: Promise<{ id: string
             <div className="box n4 col" style={{ gap: 8 }}>
               <b>{t.pace.kind === "ventana" ? "Cerrar ronda" : "Siguiente ronda"}</b>
               <span className="sm">{pending ? `Faltan ${pending} mesas. Se activa cuando todas estén confirmadas.` : "Todas las mesas confirmaron."}{t.pace.kind === "ventana" ? " Al vencer el plazo, Reta aplica las reglas y avanza sola." : ""}</span>
+              {autoOn && (
+                <span className={`hint ${round.auto_hold ? "warn" : ""}`} role="status">
+                  <Icon name={round.auto_hold ? "warn" : "zap"} size={15} />
+                  {round.auto_hold ? "Avance automático detenido en esta ronda: emparejas tú."
+                    : pending ? "Cuando confirmen todas, sale sola 1 minuto después (si no hay casos abiertos)."
+                    : "Sale sola en menos de 1 minuto si no hay casos abiertos."}
+                </span>
+              )}
               <ActionButton action={nextRound} args={[t.id]} disabled={pending > 0} ok="Listo.">
-                {round.stage === "swiss" && round.number >= t.swiss_rounds ? (t.format === "swiss_topcut" ? "Empezar top cut" : "Terminar torneo") : current.filter((m) => m.b).length === 1 && round.stage === "top" ? "Terminar torneo" : `Emparejar ronda ${round.number + 1}`}
+                {autoOn && !round.auto_hold && !pending ? "Ya: " : ""}{round.stage === "swiss" && round.number >= t.swiss_rounds ? (t.format === "swiss_topcut" ? "Empezar top cut" : "Terminar torneo") : current.filter((m) => m.b).length === 1 && round.stage === "top" ? "Terminar torneo" : `Emparejar ronda ${round.number + 1}`}
               </ActionButton>
+              {autoOn && (
+                <ActionButton className="btn g sm" action={setRoundHold} args={[t.id, !round.auto_hold]} ok={round.auto_hold ? "Avance automático reanudado." : "Avance automático detenido."}>
+                  {round.auto_hold ? "Reanudar avance automático" : "Detener avance automático"}
+                </ActionButton>
+              )}
             </div>
             <Announcement id={t.id} current={t.announcement} />
           </div>

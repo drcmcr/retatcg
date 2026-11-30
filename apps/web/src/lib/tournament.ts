@@ -8,11 +8,11 @@ export type T = {
   swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number;
   pace: { kind: string; windowHours?: number; sessions?: { startsAt: string; rounds: number[] }[] };
   deck_policy: string; restrictions: Record<string, unknown>; capacity: number; starts_at: string; checkin_minutes: number;
-  min_rank: number; confirm_minutes: number | null; round_minutes: number | null; prizes: string | null; prize_list: Prize[]; prize_hours: number; notes: string | null; invite_only: boolean; announcement: string | null; announcement_at: string | null;
+  min_rank: number; confirm_minutes: number | null; round_minutes: number | null; prizes: string | null; prize_list: Prize[]; prize_hours: number; auto_advance: boolean; noshow_minutes: number | null; notes: string | null; invite_only: boolean; announcement: string | null; announcement_at: string | null;
   lot_seed: string; stage: string | null; current_round: number; organizer_id: string; season_id: number | null;
 };
 export type Reg = { id: string; user_id: string | null; guest_name: string | null; status: string; created_at: string; checked_in_at: string | null; username: string | null; rank_at_start: number | null };
-export type Round = { id: string; number: number; stage: string; best_of: number; status: string; started_at: string; ends_at: string | null; paused_remaining: string | null };
+export type Round = { id: string; number: number; stage: string; best_of: number; status: string; started_at: string; ends_at: string | null; paused_remaining: string | null; auto_hold?: boolean };
 export type Match = {
   id: string; round_id: string; table_no: number; a: string; b: string | null; status: string; games_a: number; games_b: number;
   game_draws: number; double_loss: boolean; winner: string | null; reported_by: string | null; reported_at: string | null;

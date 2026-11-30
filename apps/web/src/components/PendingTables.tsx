@@ -12,7 +12,7 @@ const ST: Record<string, { tone: "ok" | "warn" | "err" | "cyan" | "muted"; icon:
 };
 
 /** Qué mesas faltan en la ronda en curso, con nombre y estado, para que se vea quién detiene la ronda. */
-export function PendingTables({ round, matches, name, pace }: { round: number; matches: M[]; name: (id: string | null) => string; pace: string }) {
+export function PendingTables({ round, matches, name, pace, auto = true }: { round: number; matches: M[]; name: (id: string | null) => string; pace: string; auto?: boolean }) {
   const tables = matches.filter((m) => m.b !== null);
   const left = tables.filter((m) => m.status !== "confirmed").sort((x, y) => x.table_no - y.table_no);
   const done = tables.length - left.length;
@@ -20,7 +20,7 @@ export function PendingTables({ round, matches, name, pace }: { round: number; m
     return (
       <div className="box n4 col" role="status" style={{ gap: 6, boxShadow: "inset 0 0 0 2px var(--ok)" }}>
         <Status tone="ok" icon="check">Ronda {round}: todas las mesas terminaron</Status>
-        <span className="sm">{pace === "ventana" ? "La siguiente ronda sale sola en un momento." : "El organizador abre la siguiente ronda en un momento. Te avisamos."}</span>
+        <span className="sm">{pace === "ventana" || auto ? "La siguiente ronda sale sola en un momento. Te avisamos y te llevamos a tu mesa." : "El organizador abre la siguiente ronda en un momento. Te avisamos."}</span>
       </div>
     );
   }

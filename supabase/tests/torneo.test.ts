@@ -650,7 +650,7 @@ describe("aviso de ronda lista", () => {
     await playRound(id, () => "a");
     let a = await avisos();
     expect(a.map((x) => x.title)).toEqual(["Ronda 1 lista en Copa Rondas"]);
-    expect(a[0]!.body).toContain("Empareja la ronda 2");
+    expect(a[0]!.body).toContain("la ronda 2");
     // El cron no lo repite.
     expect((await sql`select public._round_ready_notices() as n`)[0]!.n).toBe(0);
 
@@ -658,7 +658,7 @@ describe("aviso de ronda lista", () => {
     await playRound(id, () => "a");
     a = await avisos();
     expect(a.map((x) => x.title)).toEqual(["Ronda 1 lista en Copa Rondas", "Ronda 2 lista en Copa Rondas"]);
-    expect(a[1]!.body).toContain("Empieza el top cut");
+    expect(a[1]!.body).toContain("el top cut");
   });
 });
 
@@ -745,5 +745,97 @@ describe("mazos permitidos y premios", () => {
     expect((await sql`select public._prize_overdue(now() + interval '26 hours') n`)[0]!.n).toBe(0);
     await as(first, (tx) => tx`select public.confirm_prize(${awards[0]!.id}, false)`);
     expect((await sql`select count(*)::int n from public.cases where tournament_id = ${id} and kind = 'premio'`)[0]!.n).toBe(2);
+  });
+});
+
+describe("flujo de ronda", () => {
+  it("avisa al ausente, no duplica casos, deja reclamar la victoria y avanza sola un minuto después", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Flujo", category: "casual", format: "swiss", swiss_rounds: 2, capacity: 4, noshow_minutes: 10,
+      starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    })}) as id`))[0]!.id as string;
+    expect((await sql`select auto_advance, noshow_minutes from public.tournaments where id = ${id}`)[0]).toEqual({ auto_advance: true, noshow_minutes: 10 });
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    for (let i = 0; i < 4; i++) {
+      const p = await newUser(`flujo${i}`);
+      await as(p, (tx) => tx`select public.register(${id})`);
+      await as(p, (tx) => tx`select public.checkin(${id})`);
+    }
+    await startTournament(sql, id, org);
+    const ms = await sql`select m.id, ra.user_id ua, rb.user_id ub from public.matches m join public.registrations ra on ra.id = m.a join public.registrations rb on rb.id = m.b where m.tournament_id = ${id} order by m.table_no`;
+    const [m1, m2] = [ms[0]!, ms[1]!];
+    // Mesa 1: solo llega A.
+    await as(m1.ua, (tx) => tx`select public.table_checkin(${m1.id})`);
+    await as(m2.ua, (tx) => tx`select public.table_checkin(${m2.id})`);
+    await as(m2.ub, (tx) => tx`select public.table_checkin(${m2.id})`);
+
+    // Avisos a los 3 y 7 minutos, solo al que falta y una vez cada uno.
+    const nudge = async (min: number) => {
+      await sql`select public._absent_nudges(now() + make_interval(mins => ${min}))`;
+      return (await sql`select m.nudges, (select count(*)::int from public.notifications where user_id = ${m1.ub} and kind = 'ronda' and title like 'Tu rival%') sent
+                        from public.matches m where m.id = ${m1.id}`)[0];
+    };
+    expect(await nudge(2)).toEqual({ nudges: 0, sent: 0 });
+    expect(await nudge(3)).toEqual({ nudges: 1, sent: 1 });
+    expect(await nudge(4)).toEqual({ nudges: 1, sent: 1 });
+    expect(await nudge(7)).toEqual({ nudges: 2, sent: 2 });
+    expect(await nudge(9)).toEqual({ nudges: 2, sent: 2 });
+    // La mesa 2 tiene a los dos: nadie recibe aviso.
+    expect((await sql`select nudges from public.matches where id = ${m2.id}`)[0]!.nudges).toBe(0);
+    const titles = (await sql`select title, body from public.notifications where user_id = ${m1.ub} and kind = 'ronda' order by id`).map((r) => r.title);
+    expect(titles.filter((x) => x === "Tu rival te espera en la mesa 1")).toHaveLength(2);
+
+    // Llamar al juez por ausencia: un solo caso y aviso al ausente.
+    const c1 = (await as(m1.ua, (tx) => tx`select public.call_judge(${m1.id}, 'ausente') as c`))[0]!.c;
+    const c2 = (await as(m1.ua, (tx) => tx`select public.call_judge(${m1.id}, 'ausente') as c`))[0]!.c;
+    expect(c2).toBe(c1);
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${m1.ub} and title like 'Llamaron al juez%'`)[0]!.n).toBe(1);
+
+    // Reclamar: antes de tiempo no; el ausente no puede; pasado el tiempo sí.
+    await expect(as(m1.ua, (tx) => tx`select public.claim_no_show(${m1.id})`)).rejects.toThrow(/Todavía no/);
+    await expect(as(m1.ub, (tx) => tx`select public.claim_no_show(${m1.id})`)).rejects.toThrow(/Estoy en la mesa/);
+    await sql`update public.rounds set started_at = now() - interval '11 minutes' where tournament_id = ${id}`;
+    await as(m1.ua, (tx) => tx`select public.claim_no_show(${m1.id})`);
+    const [r1] = await sql`select m.status, m.confirmed_how, m.games_a, g.status as absent from public.matches m join public.registrations g on g.id = m.b where m.id = ${m1.id}`;
+    expect(r1).toEqual({ status: "confirmed", confirmed_how: "ausencia", games_a: 1, absent: "dropped" });
+    expect((await sql`select count(*)::int n from public.cases where id = ${c1} and status = 'resolved'`)[0]!.n).toBe(1);
+
+    // Mesa 2 confirma: un solo aviso de ronda lista; avanza sola pasado un minuto, no antes; el freno del staff la detiene.
+    await as(m2.ua, (tx) => tx`select public.report_result(${m2.id}, 1, 0, 0)`);
+    await as(m2.ub, (tx) => tx`select public.confirm_result(${m2.id})`);
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${org} and title = 'Ronda 1 lista en Copa Flujo'`)[0]!.n).toBe(1);
+    expect((await sql`select count(*)::int n from public._auto_advance_due(now())`)[0]!.n).toBe(0);
+    await as(org, (tx) => tx`select public.set_round_hold(${id}, true)`);
+    await tick(sql, Date.now() + 61_000);
+    expect((await sql`select current_round from public.tournaments where id = ${id}`)[0]!.current_round).toBe(1);
+    await as(org, (tx) => tx`select public.set_round_hold(${id}, false)`);
+    await tick(sql, Date.now() + 61_000);
+    expect((await sql`select current_round from public.tournaments where id = ${id}`)[0]!.current_round).toBe(2);
+    const body = (await sql`select body from public.notifications where user_id = ${m2.ua} and title like 'Ronda 2: Mesa%' order by id desc limit 1`)[0]!.body;
+    expect(body).toContain("Una sola partida");
+  });
+
+  it("con avance manual o casos abiertos, espera al staff", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Manual", category: "casual", format: "swiss", swiss_rounds: 2, capacity: 2, auto_advance: false, noshow_minutes: null,
+      starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    for (let i = 0; i < 2; i++) {
+      const p = await newUser(`manual${i}`);
+      await as(p, (tx) => tx`select public.register(${id})`);
+      await as(p, (tx) => tx`select public.checkin(${id})`);
+    }
+    await startTournament(sql, id, org);
+    const [m] = await sql`select m.id, ra.user_id ua from public.matches m join public.registrations ra on ra.id = m.a where m.tournament_id = ${id}`;
+    await as(m!.ua, (tx) => tx`select public.table_checkin(${m!.id})`);
+    await sql`update public.rounds set started_at = now() - interval '30 minutes' where tournament_id = ${id}`;
+    await expect(as(m!.ua, (tx) => tx`select public.claim_no_show(${m!.id})`)).rejects.toThrow(/decide el juez/);
+    await playRound(id, () => "a");
+    expect((await sql`select body from public.notifications where user_id = ${org} and title = 'Ronda 1 lista en Copa Manual'`)[0]!.body).toContain("desde el Panel");
+    await tick(sql, Date.now() + 120_000);
+    expect((await sql`select current_round from public.tournaments where id = ${id}`)[0]!.current_round).toBe(1);
   });
 });

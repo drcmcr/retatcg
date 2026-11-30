@@ -41,6 +41,7 @@ export async function deleteTournament(id: string): Promise<ActionResult> {
 }
 export async function startTournament(id: string) { return callCore("start", id); }
 export async function nextRound(id: string) { return callCore("next", id); }
+export async function setRoundHold(id: string, hold: boolean) { return callRpc("set_round_hold", { p_tournament: id, p_hold: hold }); }
 export async function setAnnouncement(id: string, text: string) { return callRpc("set_announcement", { p_tournament: id, p_text: text }); }
 export async function addStaff(id: string, username: string, role: "judge" | "organizer") { return callRpc("add_staff", { p_tournament: id, p_username: username, p_role: role }); }
 export async function removeStaff(id: string, userId: string) { return callRpc("remove_staff", { p_tournament: id, p_user: userId }); }

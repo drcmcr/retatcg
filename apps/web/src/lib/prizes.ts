@@ -13,7 +13,7 @@ export function awardState(a: Award): AwardState {
   if (a.delivered_at) return { tone: "cyan", icon: "check", label: "Entregado, falta que lo confirme el ganador" };
   if (a.overdue_at) return { tone: "err", icon: "warn", label: "Plazo vencido" };
   if (a.choice_mode !== "none" && !a.chosen_at) return { tone: "warn", icon: "clock", label: "Falta elegir" };
-  if (a.sent_at) return { tone: "cyan", icon: "user", label: "Solicitud de amistad enviada" };
+  if (a.sent_at) return { tone: "cyan", icon: "user", label: a.kind === "carta" ? "Solicitud de amistad enviada" : "Ganador contactado" };
   return { tone: "muted", icon: "gift", label: "Por entregar" };
 }
 

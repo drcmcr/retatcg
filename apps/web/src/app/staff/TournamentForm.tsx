@@ -13,7 +13,7 @@ type Session = { startsAt: string; rounds: string };
 export type FormValue = {
   name: string; club: string; category: string; format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number;
   pace: string; windowHours: number; sessions: Session[]; starts_at: string; checkin_minutes: number; capacity: number; deck_policy: string;
-  restrictions: Restrictions; min_rank: number; prizes: string; notes: string; round_minutes: string; expected: number; invite_only: boolean; prize_list: Prize[]; prize_hours: number;
+  restrictions: Restrictions; min_rank: number; prizes: string; notes: string; round_minutes: string; expected: number; invite_only: boolean; prize_list: Prize[]; prize_hours: number; auto_advance: boolean; noshow_minutes: number | null;
 };
 
 const toLocal = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -23,7 +23,7 @@ export function defaultForm(): FormValue {
   return {
     name: "", club: "", category: "comunitario", format: "swiss_topcut", swiss_rounds: 5, top_cut: 4, swiss_best_of: 1, top_best_of: 3,
     pace: "en_vivo", windowHours: 24, sessions: [{ startsAt: toLocal(d), rounds: "1,2,3" }], starts_at: toLocal(d), checkin_minutes: 30, capacity: 32,
-    deck_policy: "por_ronda", restrictions: {}, min_rank: 0, prizes: "", notes: "", round_minutes: "", expected: 24, invite_only: false, prize_list: [], prize_hours: 48,
+    deck_policy: "por_ronda", restrictions: {}, min_rank: 0, prizes: "", notes: "", round_minutes: "", expected: 24, invite_only: false, prize_list: [], prize_hours: 48, auto_advance: true, noshow_minutes: 10,
   };
 }
 
@@ -135,7 +135,7 @@ export function TournamentForm({ initial, id, locked, superadmin }: { initial?: 
       name: f.name, club: f.club, swiss_rounds: f.swiss_rounds, top_cut: f.top_cut, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of,
       pace, starts_at: startsAt.toISOString(), checkin_minutes: f.checkin_minutes, capacity: f.capacity, min_rank: f.min_rank,
       prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, invite_only: f.invite_only,
-      prize_hours: f.prize_hours,
+      prize_hours: f.prize_hours, auto_advance: f.auto_advance, noshow_minutes: f.noshow_minutes,
       prize_list: f.prize_list.filter((x) => x.detail.trim()).map(({ optionsText, ...x }) => {
         const choice = x.choice ?? "none";
         const options = choice === "lista" ? (optionsText ?? (x.options ?? []).join("\n")).split("\n").map((o) => o.trim()).filter(Boolean) : undefined;
@@ -256,6 +256,16 @@ export function TournamentForm({ initial, id, locked, superadmin }: { initial?: 
         <section className="col" style={{ gap: 12 }}>
           <span className="lbl">Detalles</span>
           <label className="check"><input type="checkbox" checked={f.invite_only} onChange={(e) => set("invite_only", e.target.checked)} /><span className="cb">{f.invite_only && <Icon name="check" size={16} weight={3} />}</span><span>Solo con invitación<span className="xs" style={{ display: "block" }}>No aparece en la lista de torneos. Solo entra quien tenga el código o el QR.</span></span></label>
+          {f.pace !== "ventana" && (
+            <>
+              <label className="check"><input type="checkbox" checked={f.auto_advance} onChange={(e) => set("auto_advance", e.target.checked)} /><span className="cb">{f.auto_advance && <Icon name="check" size={16} weight={3} />}</span><span>Avance automático de rondas<span className="xs" style={{ display: "block" }}>La siguiente ronda sale sola 1 minuto después de que confirma la última mesa, si no hay casos abiertos. Puedes detenerla en cada ronda.</span></span></label>
+              <div className="fld"><label htmlFor="ns">Tiempo para llegar a la mesa</label>
+                <select id="ns" className="inp" value={f.noshow_minutes ?? ""} onChange={(e) => set("noshow_minutes", e.target.value ? Number(e.target.value) : null)}>
+                  {[5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n} minutos: después, quien llegó puede reclamar la victoria</option>)}
+                  <option value="">Sin límite: las ausencias las decide el juez</option>
+                </select></div>
+            </>
+          )}
           <div className="fld"><label htmlFor="mr">Rango mínimo</label><select id="mr" className="inp" value={f.min_rank} onChange={(e) => set("min_rank", Number(e.target.value))}>{RANK_NAMES.slice(0, 6).map((r, i) => <option key={r} value={i}>{i === 0 ? "Ninguno" : r}</option>)}</select></div>
           <div className="fld"><label htmlFor="nt">Notas para los jugadores</label><textarea id="nt" className="inp" maxLength={1000} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></div>
         </section>

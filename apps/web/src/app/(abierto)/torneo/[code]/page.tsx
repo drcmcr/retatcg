@@ -6,6 +6,8 @@ import { Icon } from "@/components/Icon";
 import { Identicon } from "@/components/Identicon";
 import { Empty, Status, TopBar } from "@/components/ui";
 import { PendingTables } from "@/components/PendingTables";
+import { RulesList } from "@/components/Rules";
+import { tournamentRules } from "@/lib/rules";
 import { getMe } from "@/lib/auth";
 import { CATEGORY, DECK_LABEL, PACE_LABEL, formatLabel } from "@/lib/game";
 import { fmtDateTime, fmtTime } from "@/lib/format";
@@ -42,6 +44,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
   const cat = CATEGORY[t.category]!;
   const rest = describeRestrictions(t.restrictions);
   const effPolicy = t.deck_policy === "libre" && rest.length ? "por_ronda" : t.deck_policy;
+  const ruleItems = tournamentRules(t);
   const myMatch = mine ? matches.filter((m) => m.a === mine.id || m.b === mine.id).at(-1) : undefined;
   // Mi mazo declarado (el más reciente) con su captura, para verlo aquí mismo.
   let myDeck: { round: number; archetype: string; status: string; img: string | null } | null = null;
@@ -91,6 +94,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
 
       {tab === "info" && (
         <div className="col" style={{ gap: 6 }}>
+          <div style={{ marginBottom: 10 }}><RulesList items={ruleItems} /></div>
           {[
             ["Formato", formatLabel(t)],
             ["Ritmo", t.pace.kind === "ventana" ? `Por ventana · ${t.pace.windowHours} h por ronda` : t.pace.kind === "jornadas" ? `${t.pace.sessions?.length ?? 0} jornadas` : `En vivo · check-in ${t.checkin_minutes} min antes`],
@@ -189,7 +193,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
               </>
             )}
             {t.status === "running" && curRound && curRound.status !== "closed" && (
-              <PendingTables round={curRound.number} matches={matches.filter((x) => x.round_id === curRound.id)} name={(rid) => regName(byId.get(rid ?? ""))} pace={t.pace.kind} />
+              <PendingTables round={curRound.number} matches={matches.filter((x) => x.round_id === curRound.id)} name={(rid) => regName(byId.get(rid ?? ""))} pace={t.pace.kind} auto={t.auto_advance} />
             )}
             <span className="xs">{t.status === "running" && curRound?.stage === "swiss" && curRound.status !== "closed"
               ? `Ronda ${curRound.number} en curso: incluye los resultados ya confirmados`
@@ -230,6 +234,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
           reg={mine ? { status: mine.status, checked_in_at: mine.checked_in_at } : null}
           matchId={myMatch?.id}
           deck={myDeck}
+          ruleItems={ruleItems}
         />}
       </div>
     </main>

@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  acceptTime, callJudge, confirmResult, disputeResult, proposeTime, quickMessage, regenPassword, reportDisconnect, reportResult,
+  acceptTime, callJudge, claimNoShow, confirmResult, disputeResult, proposeTime, quickMessage, regenPassword, reportDisconnect, reportResult,
   setAvailability, tableCheckin,
 } from "@/actions/match";
 import { Countdown, CopyButton, useAction } from "@/components/client";
@@ -25,7 +25,26 @@ type Props = {
   openCase: number | null;
   readOnly: boolean;
   confirmMinutes: number;
+  /** Desde cuándo quien sí llegó puede reclamar la victoria por ausencia (null = decide el juez). */
+  noShowAt: string | null;
+  roundActive: boolean;
 };
+
+/** Reclamar victoria por ausencia: aparece al llegar y se activa cuando se cumple el tiempo del torneo. */
+function NoShowClaim({ at, rival, matchId }: { at: string; rival: string; matchId: string }) {
+  const [clock, setClock] = useState(() => now());
+  useEffect(() => { const i = setInterval(() => setClock(now()), 10_000); return () => clearInterval(i); }, []);
+  const { run, pending } = useAction();
+  const ready = clock >= new Date(at).getTime();
+  const time = new Date(at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+  if (!ready) return <span className="hint" role="status"><Icon name="clock" size={15} />Si {rival} no llega, a las {time} podrás reclamar la victoria por ausencia.</span>;
+  return (
+    <button className="btn w" disabled={pending}
+      onClick={() => window.confirm(`¿${rival} no llegó? Te quedas con la victoria y sale del torneo.`) && run(() => claimNoShow(matchId), { ok: "Victoria por ausencia registrada." })}>
+      <Icon name="flag" size={20} />Reclamar victoria por ausencia
+    </button>
+  );
+}
 
 const QUICK = [
   ["buscando", "Ya estoy buscando partida"],
@@ -92,6 +111,9 @@ export function MesaClient(p: Props) {
               <Icon name={rivalCheckin ? "check" : "clock"} size={16} weight={2.5} />{rivalCheckin ? `${p.rival.name} en mesa` : "Rival: pendiente"}
             </div>
           </div>
+          {!p.readOnly && p.noShowAt && p.roundActive && myCheckin && !rivalCheckin && ["pending", "playing"].includes(m.status) && (
+            <NoShowClaim at={p.noShowAt} rival={p.rival.name} matchId={m.id} />
+          )}
           {!p.readOnly && !myCheckin && ["pending", "scheduled", "playing"].includes(m.status) && (
             <button className="btn p" disabled={pending} onClick={() => run(() => tableCheckin(m.id), { ok: "Listo: tu rival ya sabe que estás en la mesa." })}>Estoy en la mesa</button>
           )}

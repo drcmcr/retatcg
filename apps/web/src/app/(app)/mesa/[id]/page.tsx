@@ -9,6 +9,7 @@ import { rankFromPR } from "@/lib/game";
 import { loadRegs, loadRounds, loadTournament, regName, standings } from "@/lib/tournament";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PendingTables } from "@/components/PendingTables";
+import { bestOfText, deckRuleText, effectiveDeckPolicy } from "@/lib/rules";
 import { MesaClient } from "./MesaClient";
 
 export const metadata = { title: "Mi mesa" };
@@ -75,7 +76,7 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         <div className={`box n4 row between ${won ? "edge-l" : ""}`}>
           <div className="col" style={{ gap: 2 }}>
             <b>{m.double_loss ? "Derrota doble" : draw ? `Empate con ${regName(rivalReg)}` : won ? `Ganaste a ${regName(rivalReg)}` : `Perdiste con ${regName(rivalReg)}`}</b>
-            <span className="xs">Mesa {m.table_no} · {m.confirmed_how === "auto" ? "confirmado automáticamente" : m.confirmed_how === "juez" ? "decisión del juez" : m.confirmed_how === "plazo" ? "por plazo vencido" : "confirmado"}</span>
+            <span className="xs">Mesa {m.table_no} · {m.confirmed_how === "auto" ? "confirmado automáticamente" : m.confirmed_how === "juez" ? "decisión del juez" : m.confirmed_how === "plazo" ? "por plazo vencido" : m.confirmed_how === "ausencia" ? "por ausencia del rival" : "confirmado"}</span>
           </div>
           <span className="px20" style={{ fontSize: 40 }}>{mine}-{theirs}</span>
         </div>
@@ -92,7 +93,7 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         ) : (
           <>
             {cur && cur.status !== "closed"
-              ? <PendingTables round={cur.number} matches={matches.filter((x) => x.round_id === cur.id)} name={(rid) => regName(byId.get(rid ?? ""))} pace={t.pace.kind} />
+              ? <PendingTables round={cur.number} matches={matches.filter((x) => x.round_id === cur.id)} name={(rid) => regName(byId.get(rid ?? ""))} pace={t.pace.kind} auto={t.auto_advance} />
               : <p className="sm">Te avisamos cuando salga la siguiente ronda y te llevamos directo a tu mesa nueva.</p>}
           </>
         )}
@@ -143,6 +144,10 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
           </div>
         </div>
       </div>
+      <div className="box n4 col" style={{ gap: 4, boxShadow: "inset 3px 0 0 var(--cyan)" }} role="note">
+        <b style={{ color: "var(--ink)" }}>{round.stage === "top" ? "Top cut · " : ""}{bestOfText(round.best_of).replace(/^./, (c) => c.toUpperCase())}.</b>
+        <span className="sm">{deckRuleText(effectiveDeckPolicy(t))}</span>
+      </div>
       <MesaClient
         match={{ id: m.id, status: m.status, side, table: m.table_no, gamesA: m.games_a, gamesB: m.games_b, draws: m.game_draws, reportedBy: m.reported_by, myReg: mineReg?.id ?? null, scheduledAt: m.scheduled_at, proposedAt: m.proposed_at, proposedBy: m.proposed_by, aCheckin: m.a_checkin_at, bCheckin: m.b_checkin_at }}
         round={{ number: round.number, bestOf: round.best_of, stage: round.stage, endsAt: round.ends_at, extension: m.extension_hours }}
@@ -154,6 +159,8 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         openCase={cases?.[0]?.id ?? null}
         readOnly={isStaff}
         confirmMinutes={t.confirm_minutes ?? (t.pace.kind === "ventana" ? 60 : 5)}
+        noShowAt={t.noshow_minutes && t.pace.kind !== "ventana" ? new Date(new Date(round.started_at).getTime() + t.noshow_minutes * 60_000).toISOString() : null}
+        roundActive={round.status === "active"}
       />
       <p className="xs" style={{ textAlign: "center" }}>{t.name} · {fmtDateTime(round.started_at)}</p>
     </main>

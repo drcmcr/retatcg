@@ -36,7 +36,54 @@ export const TIMING = {
   betweenRounds: 3,
   /** Pausa entre el final del suizo y el inicio del top cut. */
   beforeTopCut: 10,
+  /** Avisos al jugador que no ha llegado a su mesa, en minutos desde que empieza la ronda. */
+  absentNudges: [3, 7],
+  /** Minutos tras el inicio de la ronda para que quien sí llegó reclame la victoria por ausencia (configurable). */
+  noShowClaim: { default: 10, min: 5, max: 30 },
+  /** Segundos de espera antes de emparejar sola la siguiente ronda, para retiros y correcciones del juez. */
+  autoAdvanceGrace: 60,
 } as const;
+
+export interface NoShowSituation {
+  /** Inicio de la ronda (ms). */
+  roundStartedAt: number;
+  now: number;
+  /** Minutos del torneo; null = solo el juez decide ausencias. */
+  noShowMinutes: number | null;
+  meCheckedIn: boolean;
+  rivalCheckedIn: boolean;
+  matchOpen: boolean;
+}
+
+/** ¿Puede quien sí llegó reclamar la victoria por ausencia? Solo si llegó, el rival no, y ya pasó el tiempo. */
+export function canClaimNoShow(s: NoShowSituation): boolean {
+  if (s.noShowMinutes === null || !s.matchOpen || !s.meCheckedIn || s.rivalCheckedIn) return false;
+  return s.now >= s.roundStartedAt + s.noShowMinutes * 60_000;
+}
+
+export interface AutoAdvanceSituation {
+  enabled: boolean;
+  /** Ritmo: en ventana la ronda avanza por plazo, no por esta regla. */
+  pace: "en_vivo" | "jornadas" | "ventana";
+  allConfirmed: boolean;
+  /** Cuándo se confirmó la última mesa (ms); null si aún falta alguna. */
+  readyAt: number | null;
+  now: number;
+  openCases: number;
+  paused: boolean;
+  /** El staff detuvo el avance automático de esta ronda. */
+  held: boolean;
+  /** Por jornadas: la siguiente ronda es de la misma jornada (si no, espera a su fecha y al staff). */
+  nextInSameSession: boolean;
+}
+
+/** ¿Se empareja sola la siguiente ronda? Espera un minuto y nunca con casos abiertos, pausa o freno del staff. */
+export function autoAdvanceDue(s: AutoAdvanceSituation): boolean {
+  if (!s.enabled || s.pace === "ventana" || !s.allConfirmed || s.readyAt === null) return false;
+  if (s.openCases > 0 || s.paused || s.held) return false;
+  if (s.pace === "jornadas" && !s.nextInSameSession) return false;
+  return s.now >= s.readyAt + TIMING.autoAdvanceGrace * 1000;
+}
 
 export interface DurationInput {
   players: number;

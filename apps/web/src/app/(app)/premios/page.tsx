@@ -37,7 +37,7 @@ export default async function Premios() {
             <b style={{ fontSize: 18 }}>{awardLabel(a)}</b>
             {!a.delivered_at && !a.overdue_at && <span className="sm">Entrega a más tardar el {fmtDateTime(due.toISOString())}.{t?.prizes ? ` ${t.prizes}` : ""}</span>}
             {a.choice_mode !== "none" && !a.chosen_at && <span className="sm"><Icon name="clock" size={15} /> Elige antes del {fmtDateTime(chooseUntil.toISOString())}; después elige el organizador.</span>}
-            {a.sent_at && !a.delivered_at && <span className="sm">Acepta en Pocket la solicitud de amistad del organizador para recibirlo.</span>}
+            {a.sent_at && !a.delivered_at && <span className="sm">{a.kind === "carta" ? "Acepta en Pocket la solicitud de amistad del organizador para recibirlo." : "El organizador te contactará por el canal del torneo. Nunca te pedirá NIP, contraseñas ni códigos."}</span>}
             <PrizeActions award={{ id: a.id, mode: a.choice_mode, options: a.options, chosen: !!a.chosen_at, delivered: !!a.delivered_at, received: !!a.received_at, overdue: !!a.overdue_at, problem: !!a.problem_at }} />
             {a.case_id && <Link href={`/caso/${a.case_id}`} className="btn g sm"><Icon name="flag" size={18} />Ver el caso #{a.case_id}</Link>}
           </section>

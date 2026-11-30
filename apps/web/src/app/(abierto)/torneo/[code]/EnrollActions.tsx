@@ -6,6 +6,8 @@ import { ActionButton, useAction } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { Status } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
+import { RulesList } from "@/components/Rules";
+import type { RuleItem } from "@/lib/rules";
 import { now } from "@/lib/time";
 
 type Props = {
@@ -14,6 +16,7 @@ type Props = {
   reg: { status: string; checked_in_at?: string | null } | null;
   matchId?: string;
   deck?: { round: number; archetype: string; status: string; img: string | null } | null;
+  ruleItems?: RuleItem[];
 };
 
 const DECK_ST: Record<string, { tone: "ok" | "warn" | "err" | "cyan"; icon: "check" | "clock" | "warn"; label: string }> = {
@@ -49,7 +52,7 @@ function MyDeck({ deck, href, canChange }: { deck: NonNullable<Props["deck"]>; h
   );
 }
 
-export function EnrollActions({ t, me, reg, matchId, deck }: Props) {
+export function EnrollActions({ t, me, reg, matchId, deck, ruleItems = [] }: Props) {
   const [sheet, setSheet] = useState(false);
   const [accept, setAccept] = useState(false);
   const { run, pending } = useAction();
@@ -122,17 +125,11 @@ export function EnrollActions({ t, me, reg, matchId, deck }: Props) {
                 <div key={k} className="row between sm"><span>{k}</span><b style={{ color: "var(--ink)", textAlign: "right" }}>{v}</b></div>
               ))}
             </div>
-            <div className="box card n4 col" style={{ gap: 6 }}>
-              <span className="lbl" style={{ fontSize: 16 }}>Reglas de mazo</span>
-              <span className="sm">
-                {t.policy === "libre" ? "Mazo libre: puedes cambiarlo en cada encuentro." : t.policy === "por_ronda" ? "Mazo por ronda: lo declaras antes de cada emparejamiento." : "Mazo fijo: lo declaras al inscribirte y no cambia."}
-                {t.rules.length ? ` ${t.rules.join(". ")}.` : ""}
-              </span>
-            </div>
+            <div style={{ maxHeight: "45vh", overflowY: "auto" }}><RulesList items={ruleItems} /></div>
             <label className="check">
               <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
               <span className="cb">{accept && <Icon name="check" size={16} weight={3} />}</span>
-              <span>Acepto las reglas del torneo y de mazo.</span>
+              <span>Leí y acepto las reglas del torneo.</span>
             </label>
             <button className="btn p" disabled={!accept || pending} onClick={() => run(() => register(t.id), {
               then: (st) => { setSheet(false); if (t.policy === "fijo") window.location.assign(`/torneo/${t.code}/mazo`); void st; },

@@ -97,7 +97,10 @@ async function createRound(sql: Sql, t: Row, number: number, stage: "swiss" | "t
     const a = regs.get(p.a);
     const b = p.b ? regs.get(p.b) : undefined;
     const title = bye ? `Ronda ${number}: bye` : `Ronda ${number}: Mesa ${p.table} contra ${label(b)}`;
-    const body = bye ? "Esta ronda no juegas: sumas la victoria." : t.name;
+    // El cambio de formato se avisa en la mesa: el top cut suele jugarse a otra cantidad de partidas.
+    const rule = bestOf === 3 ? "al mejor de 3, gana quien gane 2 partidas" : "una sola partida";
+    const body = bye ? "Esta ronda no juegas: sumas la victoria."
+      : stage === "top" ? `${t.name} · Top cut: ${rule}.` : `${t.name} · ${rule[0]!.toUpperCase()}${rule.slice(1)}.`;
     await sql`select public._notify(${a?.user_id ?? null}::uuid, 'ronda', ${title}, ${body}, ${"/mesa/" + m.id})`;
     if (b) await sql`select public._notify(${b.user_id ?? null}::uuid, 'ronda', ${`Ronda ${number}: Mesa ${p.table} contra ${label(a)}`}, ${body}, ${"/mesa/" + m.id})`;
   }
@@ -442,6 +445,12 @@ export async function tick(sql: Sql, now = Date.now()) {
     } catch (e) {
       report.errors.push(`${id}: ${(e as Error).message}`);
     }
+  }
+  // En vivo y por jornadas: la siguiente ronda sale sola un minuto después de la última confirmación
+  // (regla autoAdvanceDue del motor; la consulta en SQL aplica las mismas condiciones).
+  const auto: Row[] = await sql`select public._auto_advance_due(${new Date(now)}) as id`;
+  for (const { id } of auto) {
+    try { await nextRound(sql, id, null); report.advanced++; } catch (e) { report.errors.push(`${id}: ${(e as Error).message}`); }
   }
   return report;
 }
