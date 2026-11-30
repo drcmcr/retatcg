@@ -5,6 +5,7 @@ import { LiveRefresh } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { Identicon } from "@/components/Identicon";
 import { Empty, Status, TopBar } from "@/components/ui";
+import { PendingTables } from "@/components/PendingTables";
 import { getMe } from "@/lib/auth";
 import { CATEGORY, DECK_LABEL, PACE_LABEL, formatLabel } from "@/lib/game";
 import { fmtDateTime, fmtTime } from "@/lib/format";
@@ -164,6 +165,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
       })()}
 
       {tab === "tabla" && (() => {
+        const curRound = rounds.find((r) => r.number === t.current_round);
         const rows = standings(t, regs, rounds, matches);
         if (!rows.length || !matches.length) return <Empty icon="chart" title="La tabla sale con la primera ronda" />;
         return (
@@ -186,7 +188,12 @@ export default async function Torneo({ params, searchParams }: { params: Promise
                 <span className="lbl" style={{ fontSize: 16, marginTop: 8 }}>Tabla del suizo</span>
               </>
             )}
-            <span className="xs">Después de la ronda {rounds.filter((r) => r.stage === "swiss" && r.status === "closed").length || t.current_round} · desempates OMW%, OOMW%, GW%</span>
+            {t.status === "running" && curRound && curRound.status !== "closed" && (
+              <PendingTables round={curRound.number} matches={matches.filter((x) => x.round_id === curRound.id)} name={(rid) => regName(byId.get(rid ?? ""))} pace={t.pace.kind} />
+            )}
+            <span className="xs">{t.status === "running" && curRound?.stage === "swiss" && curRound.status !== "closed"
+              ? `Ronda ${curRound.number} en curso: incluye los resultados ya confirmados`
+              : `Después de la ronda ${rounds.filter((r) => r.stage === "swiss" && r.status === "closed").length || t.current_round}`} · desempates OMW%, OOMW%, GW%</span>
             <table className="tbl">
               <thead><tr><th>#</th><th>Jugador</th><th className="r">Pts</th><th className="r">G-P-E</th><th className="r">OMW</th></tr></thead>
               <tbody>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Countdown, LiveRefresh } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { Identicon } from "@/components/Identicon";
@@ -8,6 +8,7 @@ import { fmtDateTime, ordinal } from "@/lib/format";
 import { rankFromPR } from "@/lib/game";
 import { loadRegs, loadRounds, loadTournament, regName, standings } from "@/lib/tournament";
 import { supabaseServer } from "@/lib/supabase/server";
+import { PendingTables } from "@/components/PendingTables";
 import { MesaClient } from "./MesaClient";
 
 export const metadata = { title: "Mi mesa" };
@@ -63,9 +64,10 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
     const theirs = side === "a" ? m.games_b : m.games_a;
     const rows = round.stage === "swiss" ? standings(t, regs, rounds, matches) : [];
     const me1 = rows.find((r) => r.playerId === mineReg.id);
-    const left = matches.filter((x) => x.round_id === round.id && x.status !== "confirmed").length;
-    const total = matches.filter((x) => x.round_id === round.id).length;
     const next = t.current_round > round.number ? matches.find((x) => rounds.find((r) => r.id === x.round_id)?.number === t.current_round && (x.a === mineReg.id || x.b === mineReg.id)) : undefined;
+    // Si ya jugué también la ronda actual, esta página vieja manda a la más reciente.
+    if (next && next.status === "confirmed") redirect(`/mesa/${next.id}`);
+    const cur = rounds.find((r) => r.number === t.current_round);
     return (
       <main className="screen">
         <LiveRefresh channel={`mesa-${m.id}`} watch={[...watch, { table: "matches", filter: `tournament_id=eq.${t.id}` }]} />
@@ -89,13 +91,9 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
           <Link href={`/resultado/${t.id}`} className="btn p">Ver mi resultado final</Link>
         ) : (
           <>
-            <div className="row between sm"><span>Mesas que faltan</span><b style={{ color: "var(--ink)" }}>{left} de {total}</b></div>
-            <div className="bar" aria-hidden="true"><i style={{ width: `${total ? ((total - left) / total) * 100 : 0}%` }} /></div>
-            <p className="sm">{t.pace.kind === "ventana"
-              ? "La siguiente ronda se empareja cuando terminen todas las mesas o venza el plazo. Te avisamos y te llevamos directo a tu mesa nueva."
-              : left === 0
-                ? "Todas las mesas terminaron. El organizador abre la siguiente ronda en un momento; te avisamos y te llevamos directo a tu mesa nueva."
-                : "Cuando terminen todas las mesas, el organizador abre la siguiente ronda. Te avisamos y te llevamos directo a tu mesa nueva."}</p>
+            {cur && cur.status !== "closed"
+              ? <PendingTables round={cur.number} matches={matches.filter((x) => x.round_id === cur.id)} name={(rid) => regName(byId.get(rid ?? ""))} pace={t.pace.kind} />
+              : <p className="sm">Te avisamos cuando salga la siguiente ronda y te llevamos directo a tu mesa nueva.</p>}
           </>
         )}
         <Link href={`/torneo/${t.code}?pestana=tabla`} className="btn g">Ver la tabla</Link>
