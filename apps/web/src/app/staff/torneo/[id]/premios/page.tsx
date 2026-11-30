@@ -5,6 +5,8 @@ import { Empty, Status } from "@/components/ui";
 import { prizeStep } from "@/actions/prizes";
 import { fmtDateTime, ordinal } from "@/lib/format";
 import { awardLabel, awardState, deadline, type Award } from "@/lib/prizes";
+import { PrizePhotos } from "@/components/Prizes";
+import { signPrizeImages } from "@/lib/prize-images";
 import { requireTournamentStaff } from "@/lib/staff";
 import { supabaseServer } from "@/lib/supabase/server";
 import { now } from "@/lib/time";
@@ -16,10 +18,11 @@ type Row = Award & { username: string; pocket_name: string | null; friend_id: st
 
 export default async function PremiosStaff({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { t } = await requireTournamentStaff(id);
+  const { me, t } = await requireTournamentStaff(id);
   const supabase = await supabaseServer();
   const { data } = await supabase.rpc("staff_prize_awards", { p_tournament: id });
   const rows = (data ?? []) as Row[];
+  const urls = await signPrizeImages(supabase, rows.map((a) => ({ place: "", kind: "", detail: "", images: a.images ?? [] })), true);
   const done = rows.filter((a) => a.received_at || a.delivered_at).length;
   return (
     <>
@@ -43,6 +46,7 @@ export default async function PremiosStaff({ params }: { params: Promise<{ id: s
                 <Status tone={st.tone} icon={st.icon}>{st.label}</Status>
               </div>
               <b style={{ fontSize: 18 }}>{awardLabel(a)}</b>
+              <PrizePhotos paths={a.images} urls={urls} label={awardLabel(a)} />
               {a.chosen_at && <span className="xs">{a.chosen_by_winner ? "Lo eligió el ganador" : "Lo eligió el staff"} · {fmtDateTime(a.chosen_at)}</span>}
               {a.is_guest ? (
                 <span className="sm">Invitado sin cuenta: entrégalo en persona o pídele sus datos de Pocket.</span>
@@ -55,7 +59,7 @@ export default async function PremiosStaff({ params }: { params: Promise<{ id: s
               {a.friend_id && <CopyButton text={a.friend_id} label="Copiar ID de amigo" className="btn g sm" />}
               {!a.delivered_at && <span className="sm"><Icon name="clock" size={15} /> Entregar antes del {fmtDateTime(due.toISOString())}</span>}
               {a.choice_mode !== "none" && !a.chosen_at && !a.is_guest && !canChooseFor && <span className="sm">El ganador tiene hasta el {fmtDateTime(new Date(new Date(a.created_at).getTime() + 24 * 3_600_000).toISOString())} para elegir.</span>}
-              {!a.chosen_at && !a.delivered_at && (a.choice_mode === "none" || a.choice_mode === "lista") && <OptionsForm award={a.id} current={a.options} />}
+              {!a.chosen_at && !a.delivered_at && (a.choice_mode === "none" || a.choice_mode === "lista") && <OptionsForm award={a.id} current={a.options} images={a.images ?? []} imageUrls={urls} userId={me.id} />}
               {canChooseFor && <ChooseFor award={a.id} mode={a.choice_mode} options={a.options} />}
               {!a.delivered_at && (
                 <div className="reg-actions">

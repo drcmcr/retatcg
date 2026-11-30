@@ -22,7 +22,7 @@ export default async function Premios() {
     .select("*,tournament:tournaments(name,code,prize_hours,prizes,prize_list)").eq("user_id", me.id).order("created_at", { ascending: false });
   const rows = (data ?? []) as unknown as Row[];
   // Fotos del premio que ganó cada quien (p. ej. la captura de las cartas a elegir).
-  const photosOf = (a: Row) => a.tournament?.prize_list?.[a.prize_idx]?.images ?? [];
+  const photosOf = (a: Row) => a.images ?? [];
   const urls = await signPrizeImages(supabase, rows.map((a) => ({ place: "", kind: "", detail: "", images: photosOf(a) })), true);
   return (
     <main className="screen">

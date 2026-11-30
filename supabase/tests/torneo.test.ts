@@ -1029,3 +1029,14 @@ describe("fotos de premios", () => {
     await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ ...base, prize_list: prize([1, 2, 3, 4].map(() => `${u}/${u}.jpg`)) })})`)).rejects.toThrow(/hasta 3 fotos/);
   });
 });
+
+describe("fotos en la entrega de premios", () => {
+  it("valida las rutas y el máximo de 3", async () => {
+    const u = "11111111-2222-3333-4444-555555555555";
+    await expect(sql`select public._check_prize_images(${[`${u}/${u}.jpg`]}::text[])`).resolves.toBeDefined();
+    await expect(sql`select public._check_prize_images(${["../x.jpg"]}::text[])`).rejects.toThrow(/no es válida/);
+    await expect(sql`select public._check_prize_images(${[1, 2, 3, 4].map(() => `${u}/${u}.png`)}::text[])`).rejects.toThrow(/hasta 3 fotos/);
+    const [c] = await sql`select count(*)::int as n from information_schema.columns where table_name = 'prize_awards' and column_name = 'images'`;
+    expect(c!.n).toBe(1);
+  });
+});
