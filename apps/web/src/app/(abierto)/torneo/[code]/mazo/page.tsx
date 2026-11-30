@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { TopBar } from "@/components/ui";
 import { requireMe } from "@/lib/auth";
-import { describeRestrictions } from "@/lib/restrictions";
+import { ARCH_RULE, allowedArchetypes, describeRestrictions } from "@/lib/restrictions";
 import { loadTournamentByCode } from "@/lib/tournament";
 import { supabaseServer } from "@/lib/supabase/server";
 import { DeckForm } from "./DeckForm";
@@ -13,7 +13,8 @@ export default async function Mazo({ params }: { params: Promise<{ code: string 
   const me = await requireMe(`/torneo/${code}/mazo`);
   const t = await loadTournamentByCode(code);
   if (!t) notFound();
-  const rules = describeRestrictions(t.restrictions);
+  const rules = describeRestrictions(t.restrictions).filter((r) => !r.startsWith(ARCH_RULE));
+  const list = allowedArchetypes(t.restrictions);
   const policy = t.deck_policy === "libre" && rules.length ? "por_ronda" : t.deck_policy;
   if (policy === "libre") redirect(`/torneo/${t.code}`);
   const round = policy === "fijo" ? 0 : t.status === "running" ? t.current_round + 1 : 1;
@@ -29,7 +30,7 @@ export default async function Mazo({ params }: { params: Promise<{ code: string 
       {prev?.status === "infraction" && (
         <div className="banner err n4" role="alert">El staff marcó tu mazo anterior: {prev.note ?? "no cumple las reglas"}. Declara uno corregido.</div>
       )}
-      <DeckForm tournamentId={t.id} userId={me.id} round={round} rules={rules} initialArchetype={prev?.archetype ?? ""} code={t.code} />
+      <DeckForm tournamentId={t.id} userId={me.id} round={round} rules={rules} list={list} initialArchetype={prev?.archetype ?? ""} code={t.code} />
     </main>
   );
 }

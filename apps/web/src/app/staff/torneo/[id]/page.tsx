@@ -182,7 +182,8 @@ export default async function Control({ params }: { params: Promise<{ id: string
       {t.status === "finished" && (
         <div className="col" style={{ gap: 10, maxWidth: 560 }}>
           <div className="banner n4" style={{ background: "var(--surface)" }}><Icon name="trophy" />El torneo terminó. PR, medallas y títulos ya se aplicaron.</div>
-          <Link href={`/torneo/${t.code}?pestana=tabla`} className="btn p">Ver la tabla final</Link>
+          <Link href={`/staff/torneo/${t.id}/premios`} className="btn p"><Icon name="gift" size={20} />Entrega de premios</Link>
+          <Link href={`/torneo/${t.code}?pestana=tabla`} className="btn g">Ver la tabla final</Link>
         </div>
       )}
       {t.status === "cancelled" && (

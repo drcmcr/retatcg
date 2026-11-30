@@ -43,7 +43,10 @@ export const PACE_LABEL: Record<string, string> = { en_vivo: "En vivo", jornadas
 export const DECK_LABEL: Record<string, string> = { libre: "Libre", por_ronda: "Por ronda", fijo: "Fijo" };
 
 /** Premios: para qué lugar y de qué tipo. Reta solo los muestra; los entrega el organizador. */
-export type Prize = { place: string; kind: string; detail: string };
+export type Prize = { place: string; kind: string; detail: string; choice?: "none" | "lista" | "libre"; options?: string[]; optionsText?: string };
+export const PRIZE_CHOICES: [NonNullable<Prize["choice"]>, string][] = [
+  ["none", "Premio fijo"], ["lista", "El ganador elige de una lista"], ["libre", "El ganador escribe cuál quiere"],
+];
 export const PRIZE_PLACES: [string, string][] = [
   ["1", "Campeón"], ["2", "2.º lugar"], ["3", "3.er lugar"], ["top4", "Top 4"], ["top8", "Top 8"], ["todos", "Todos los participantes"], ["mencion", "Mención especial"],
 ];
@@ -65,7 +68,7 @@ export function formatLabel(t: { format: string; swiss_rounds: number; top_cut: 
   return t.format === "swiss_topcut" ? `${swiss} · top ${t.top_cut} Bo${t.top_best_of}` : swiss;
 }
 
-export const CASE_KIND: Record<string, string> = { marcador: "Marcador", ausente: "Rival ausente", desconexion: "Desconexión", conducta: "Conducta", juez: "Llamada al juez", plazo: "Plazo vencido" };
+export const CASE_KIND: Record<string, string> = { marcador: "Marcador", ausente: "Rival ausente", desconexion: "Desconexión", conducta: "Conducta", juez: "Llamada al juez", plazo: "Plazo vencido", premio: "Premio no recibido" };
 
 type LockFields = { category: string; format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number; deck_policy: string; restrictions?: Record<string, unknown> | null };
 

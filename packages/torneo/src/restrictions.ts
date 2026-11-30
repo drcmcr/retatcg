@@ -26,6 +26,23 @@ export interface DeckRestrictions {
   monotype?: string;
   /** Regla en texto que revisa el juez a mano. */
   freeText?: string;
+  /** Lista cerrada de mazos (arquetipos) permitidos: el jugador elige uno de la lista. */
+  allowedArchetypes?: readonly string[];
+}
+
+/** Límites de la lista de mazos permitidos. */
+export const ARCHETYPE_LIST = { max: 40, maxLength: 40 } as const;
+
+/** Normaliza el nombre de un mazo para compararlo: sin acentos, mayúsculas, guiones ni espacios de más. */
+export function normalizeArchetype(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** ¿El mazo declarado está en la lista del torneo? Sin lista, cualquier mazo vale. */
+export function archetypeAllowed(r: DeckRestrictions, archetype: string): boolean {
+  if (!r.allowedArchetypes?.length) return true;
+  const a = normalizeArchetype(archetype);
+  return a.length > 0 && r.allowedArchetypes.some((x) => normalizeArchetype(x) === a);
 }
 
 /** Datos de una carta, de la base de cartas en texto. */
@@ -54,7 +71,8 @@ export function hasRestrictions(r: DeckRestrictions): boolean {
     !!r.onlyDiamondRarity ||
     !!r.noPromos ||
     !!r.monotype ||
-    !!r.freeText?.trim()
+    !!r.freeText?.trim() ||
+    !!r.allowedArchetypes?.length
   );
 }
 
@@ -70,6 +88,12 @@ export function validateRestrictionsConfig(r: DeckRestrictions): string[] {
   if (r.ex?.kind === "maximo" && (!Number.isInteger(r.ex.count) || r.ex.count < 1)) e.push("El máximo de ex debe ser un número entero de 1 o más.");
   const both = (r.bannedCards ?? []).filter((c) => (r.limitedCards ?? []).includes(c));
   if (both.length) e.push(`Una carta no puede estar prohibida y limitada a la vez: ${both.join(", ")}.`);
+  const list = r.allowedArchetypes ?? [];
+  if (list.length === 1) e.push("Una lista de mazos permitidos necesita al menos 2 mazos.");
+  if (list.length > ARCHETYPE_LIST.max) e.push(`La lista de mazos permitidos admite hasta ${ARCHETYPE_LIST.max}.`);
+  if (list.some((x) => normalizeArchetype(x).length < 2 || x.trim().length > ARCHETYPE_LIST.maxLength)) e.push(`Cada mazo de la lista debe tener de 2 a ${ARCHETYPE_LIST.maxLength} caracteres.`);
+  const norm = list.map(normalizeArchetype);
+  if (new Set(norm).size !== norm.length) e.push("Hay mazos repetidos en la lista de permitidos.");
   if (r.ex?.kind === "solo_ex" && r.onlyDiamondRarity) e.push("\"Solo ex\" y \"solo rombos\" pueden dejar el torneo sin mazos posibles; revisa la combinación.");
   return e;
 }

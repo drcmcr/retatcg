@@ -6,7 +6,7 @@ import { useAction } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { CaptureUpload } from "@/components/Upload";
 
-export function DeckForm({ tournamentId, userId, round, rules, initialArchetype, code }: { tournamentId: string; userId: string; round: number; rules: string[]; initialArchetype: string; code: string }) {
+export function DeckForm({ tournamentId, userId, round, rules, list = [], initialArchetype, code }: { tournamentId: string; userId: string; round: number; rules: string[]; list?: string[]; initialArchetype: string; code: string }) {
   const [archetype, setArchetype] = useState(initialArchetype);
   const [path, setPath] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -30,15 +30,26 @@ export function DeckForm({ tournamentId, userId, round, rules, initialArchetype,
   }, [key, archetype, checks]);
   const missing = [
     !path && "subir la captura",
-    archetype.trim().length < 2 && "escribir el arquetipo",
+    archetype.trim().length < 2 && (list.length ? "elegir tu mazo de la lista" : "escribir el arquetipo"),
     !allChecked && "marcar todas las casillas",
   ].filter(Boolean) as string[];
   return (
     <div className="col" style={{ gap: 14 }}>
-      <div className="fld">
-        <label htmlFor="arq">Arquetipo</label>
-        <input id="arq" className="inp" value={archetype} maxLength={40} onChange={(e) => setArchetype(e.target.value)} placeholder="Ej. Agua · Control" />
-      </div>
+      {list.length ? (
+        <div className="fld">
+          <label htmlFor="arq">Tu mazo (de la lista del torneo)</label>
+          <select id="arq" className="inp" value={list.includes(archetype) ? archetype : ""} onChange={(e) => setArchetype(e.target.value)}>
+            <option value="" disabled>Elige tu mazo</option>
+            {list.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+          <span className="xs">Solo se permiten los {list.length} mazos de esta lista.</span>
+        </div>
+      ) : (
+        <div className="fld">
+          <label htmlFor="arq">Arquetipo</label>
+          <input id="arq" className="inp" value={archetype} maxLength={40} onChange={(e) => setArchetype(e.target.value)} placeholder="Ej. Agua · Control" />
+        </div>
+      )}
       <div className="chk n6" style={{ padding: 12 }}>
         <div className="panel n4 col" style={{ alignItems: "center", gap: 8 }}>
           {preview ? <img src={preview} alt="Captura de tu mazo" style={{ maxWidth: "100%", maxHeight: 280 }} /> : <span className="sm">La captura debe mostrar las 20 cartas.</span>}
@@ -55,7 +66,7 @@ export function DeckForm({ tournamentId, userId, round, rules, initialArchetype,
           </label>
         ))}
       </div>
-      <button className="btn p" disabled={!path || archetype.trim().length < 2 || !allChecked || pending}
+      <button className="btn p" disabled={!path || archetype.trim().length < 2 || (list.length > 0 && !list.includes(archetype)) || !allChecked || pending}
         onClick={() => run(() => declareDeck(tournamentId, round, archetype, path!), { ok: "Mazo enviado al staff.", then: () => { try { sessionStorage.removeItem(key); } catch { /* nada */ } router.push(`/torneo/${code}`); } })}>
         {pending ? "Enviando…" : "Enviar mazo"}
       </button>

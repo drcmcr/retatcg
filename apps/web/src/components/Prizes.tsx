@@ -18,6 +18,8 @@ export function PrizeList({ list, note }: { list: Prize[]; note?: string | null 
                 <span className="col grow" style={{ gap: 2 }}>
                   <span className="xs">{PRIZE_PLACE_LABEL[p.place] ?? p.place} · {k.label}</span>
                   <b style={{ color: "var(--ink)" }}>{p.detail}</b>
+                  {p.choice === "lista" && !!p.options?.length && <span className="sm">A elegir entre: {p.options.join(" · ")}</span>}
+                  {p.choice === "libre" && <span className="sm">El ganador elige cuál.</span>}
                 </span>
               </li>
             );

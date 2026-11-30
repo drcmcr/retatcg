@@ -16,6 +16,7 @@ function tournamentItems(current: Current) {
         { href: `/staff/torneo/${current.id}/casos`, label: "Casos", icon: "judge", badge: current.cases },
         { href: `/staff/torneo/${current.id}/mazos`, label: "Revisar mazos", short: "Mazos", icon: "img", badge: current.decks },
         { href: `/staff/torneo/${current.id}/inscritos`, label: "Inscritos y staff", short: "Inscritos", icon: "users" },
+        { href: `/staff/torneo/${current.id}/premios`, label: "Entrega de premios", short: "Premios", icon: "gift" },
         { href: `/staff/torneo/${current.id}/auditoria`, label: "Auditoría", icon: "list" },
       ]
     : [];

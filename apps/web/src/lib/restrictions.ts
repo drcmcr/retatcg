@@ -1,8 +1,12 @@
 // Texto de las restricciones de mazo para jugadores y staff.
 export type Restrictions = {
   allowedSets?: string[]; upToReleaseOrder?: number; upToSetName?: string; bannedCards?: string[]; limitedCards?: string[];
-  ex?: { kind: string; count?: number }; onlyDiamondRarity?: boolean; noPromos?: boolean; monotype?: string; freeText?: string;
+  ex?: { kind: string; count?: number }; onlyDiamondRarity?: boolean; noPromos?: boolean; monotype?: string; freeText?: string; allowedArchetypes?: string[];
 };
+
+/** Prefijo de la regla de lista de mazos (el formulario de mazo la muestra como selector, no como casilla). */
+export const ARCH_RULE = "Solo estos mazos: ";
+export const allowedArchetypes = (raw: Record<string, unknown> | null | undefined): string[] => ((raw ?? {}) as Restrictions).allowedArchetypes ?? [];
 
 export function describeRestrictions(raw: Record<string, unknown> | null | undefined): string[] {
   const r = (raw ?? {}) as Restrictions;
@@ -19,5 +23,6 @@ export function describeRestrictions(raw: Record<string, unknown> | null | undef
   if (r.noPromos) out.push("Sin promos");
   if (r.monotype) out.push(`Monotipo ${r.monotype}`);
   if (r.freeText?.trim()) out.push(r.freeText.trim());
+  if (r.allowedArchetypes?.length) out.push(ARCH_RULE + r.allowedArchetypes.join(", "));
   return out;
 }

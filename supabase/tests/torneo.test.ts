@@ -661,3 +661,89 @@ describe("aviso de ronda lista", () => {
     expect(a[1]!.body).toContain("Empieza el top cut");
   });
 });
+
+describe("mazos permitidos y premios", () => {
+  it("solo deja declarar mazos de la lista, sin importar acentos ni mayúsculas", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Lista Mala", category: "casual", format: "swiss", swiss_rounds: 1, deck_policy: "fijo",
+      restrictions: { allowedArchetypes: ["Charizard Entei", "charizard-entei"] }, starts_at: new Date(Date.now() + 30 * 3_600_000).toISOString(),
+    })})`)).rejects.toThrow(/repetidos/);
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Meta", category: "casual", format: "swiss", swiss_rounds: 1, deck_policy: "fijo",
+      restrictions: { allowedArchetypes: ["Charizard Entei", "Suicune Baxcalibur"] }, starts_at: new Date(Date.now() + 30 * 3_600_000).toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const p = await newUser("metaplayer");
+    await as(p, (tx) => tx`select public.register(${id})`);
+    await expect(as(p, (tx) => tx`select public.declare_deck(${id}, 0, 'Mewtwo ex', ${`${id}/${p}/x.jpg`})`)).rejects.toThrow(/lista de mazos permitidos/);
+    await as(p, (tx) => tx`select public.declare_deck(${id}, 0, 'SUICUNE báxcalibur', ${`${id}/${p}/x.jpg`})`);
+    expect((await sql`select count(*)::int n from public.deck_declarations where tournament_id = ${id}`)[0]!.n).toBe(1);
+  });
+
+  it("editar guarda premios; al terminar se crean entregas y siguen el flujo elegir → enviar → entregar → recibir", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Premios", category: "casual", format: "swiss", swiss_rounds: 1, capacity: 4,
+      starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.update_tournament(${id}, ${sql.json({ prize_hours: 24, prize_list: [
+      { place: "1", kind: "dinero", detail: "$100 MXN" },
+      { place: "1", kind: "carta", detail: "Carta ★★", choice: "libre" },
+      { place: "2", kind: "carta", detail: "Carta ★★ de mi colección", choice: "lista", options: ["Opción A", "Opción B"] },
+    ] })})`);
+    const [cfg] = await sql`select prize_hours, jsonb_array_length(prize_list) n from public.tournaments where id = ${id}`;
+    expect(cfg).toEqual({ prize_hours: 24, n: 3 });
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const ps: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const p = await newUser(`premio${i}`);
+      ps.push(p);
+      await as(p, (tx) => tx`select public.register(${id})`);
+      await as(p, (tx) => tx`select public.checkin(${id})`);
+    }
+    await startTournament(sql, id, org);
+    await playRound(id, () => "a");
+    await nextRound(sql, id, org);
+    expect((await sql`select status from public.tournaments where id = ${id}`)[0]!.status).toBe("finished");
+
+    const awards = await sql`select a.*, r.placement from public.prize_awards a join public.results r on r.registration_id = a.registration_id where a.tournament_id = ${id} order by a.placement, a.prize_idx`;
+    expect(awards.map((a) => [a.placement, a.choice_mode])).toEqual([[1, "none"], [1, "libre"], [2, "lista"]]);
+    const first = awards[0]!.user_id as string, second = awards[2]!.user_id as string;
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${first} and kind = 'premio'`)[0]!.n).toBe(1);
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${org} and title = 'Premios por entregar en Copa Premios'`)[0]!.n).toBe(1);
+
+    // Solo el ganador ve su entrega; el staff ve todas con ID de amigo.
+    expect((await as(second, (tx) => tx`select id from public.prize_awards where tournament_id = ${id}`)).length).toBe(1);
+    const staffRows = await as(org, (tx) => tx`select * from public.staff_prize_awards(${id})`);
+    expect(staffRows.length).toBe(3);
+    expect(staffRows[0]!.friend_id).toBe("4821093755126604");
+    await expect(as(second, (tx) => tx`select * from public.staff_prize_awards(${id})`)).rejects.toThrow(/staff/);
+
+    // Elegir: opción fuera de la lista no; el staff no elige antes de 24 h; nada de contacto en texto libre.
+    await expect(as(second, (tx) => tx`select public.choose_prize(${awards[2]!.id}, 'Otra')`)).rejects.toThrow(/opciones/);
+    await expect(as(org, (tx) => tx`select public.choose_prize(${awards[2]!.id}, 'Opción A')`)).rejects.toThrow(/24 horas/);
+    await as(second, (tx) => tx`select public.choose_prize(${awards[2]!.id}, 'Opción B')`);
+    await expect(as(second, (tx) => tx`select public.choose_prize(${awards[2]!.id}, 'Opción A')`)).rejects.toThrow(/Ya se eligió/);
+    await expect(as(first, (tx) => tx`select public.choose_prize(${awards[1]!.id}, 'escríbeme a juan@correo.com')`)).rejects.toThrow(/correos/);
+    await as(first, (tx) => tx`select public.choose_prize(${awards[1]!.id}, 'Mewtwo ex ★★')`);
+
+    // Entregar: no se puede marcar entregado lo que no se ha elegido; el ganador confirma o abre caso.
+    await expect(as(first, (tx) => tx`select public.prize_step(${awards[0]!.id}, 'entregado')`)).rejects.toThrow(/staff/);
+    await as(org, (tx) => tx`select public.prize_step(${awards[1]!.id}, 'enviado')`);
+    expect((await sql`select title from public.notifications where user_id = ${first} order by id desc limit 1`)[0]!.title).toBe("Acepta la solicitud de amistad en Pocket");
+    await expect(as(first, (tx) => tx`select public.confirm_prize(${awards[1]!.id}, false)`)).rejects.toThrow(/plazo/);
+    await as(org, (tx) => tx`select public.prize_step(${awards[1]!.id}, 'entregado')`);
+    await as(first, (tx) => tx`select public.confirm_prize(${awards[1]!.id}, true)`);
+    await as(org, (tx) => tx`select public.prize_step(${awards[2]!.id}, 'entregado')`);
+    await as(second, (tx) => tx`select public.confirm_prize(${awards[2]!.id}, false)`);
+    const [c] = await sql`select c.kind, c.status from public.prize_awards a join public.cases c on c.id = a.case_id where a.id = ${awards[2]!.id}`;
+    expect(c).toEqual({ kind: "premio", status: "open" });
+
+    // Plazo vencido: avisa una sola vez y deja avisar al ganador.
+    expect((await sql`select public._prize_overdue(now() + interval '25 hours') n`)[0]!.n).toBe(1);
+    expect((await sql`select public._prize_overdue(now() + interval '26 hours') n`)[0]!.n).toBe(0);
+    await as(first, (tx) => tx`select public.confirm_prize(${awards[0]!.id}, false)`);
+    expect((await sql`select count(*)::int n from public.cases where tournament_id = ${id} and kind = 'premio'`)[0]!.n).toBe(2);
+  });
+});

@@ -57,3 +57,26 @@ describe("restricciones de mazo", () => {
     expect(checkDeck(base, { monotype: "agua" }, db)).toEqual([]); // los entrenadores no cuentan
   });
 });
+
+describe("lista de mazos permitidos", () => {
+  const r = { allowedArchetypes: ["Charizard Entei", "Suicune Baxcalibur", "M Altaria Greninja"] };
+  it("acepta solo mazos de la lista, sin importar mayúsculas, acentos ni guiones", async () => {
+    const { archetypeAllowed } = await import("../src");
+    expect(archetypeAllowed(r, "charizard - entei")).toBe(true);
+    expect(archetypeAllowed(r, "  M ALTARIA  greninja ")).toBe(true);
+    expect(archetypeAllowed(r, "Suicune Báxcalibur")).toBe(true);
+    expect(archetypeAllowed(r, "Mewtwo ex")).toBe(false);
+    expect(archetypeAllowed(r, "")).toBe(false);
+    expect(archetypeAllowed({}, "Lo que sea")).toBe(true);
+  });
+  it("la lista cuenta como restricción y sube el mazo libre a por ronda", () => {
+    expect(hasRestrictions(r)).toBe(true);
+    expect(effectiveDeckPolicy("libre", r)).toBe("por_ronda");
+  });
+  it("valida tamaño, largo y repetidos", () => {
+    expect(validateRestrictionsConfig(r)).toEqual([]);
+    expect(validateRestrictionsConfig({ allowedArchetypes: ["Solo uno"] })[0]).toMatch(/al menos 2/);
+    expect(validateRestrictionsConfig({ allowedArchetypes: ["Charizard Entei", "charizard-entei"] })).toContain("Hay mazos repetidos en la lista de permitidos.");
+    expect(validateRestrictionsConfig({ allowedArchetypes: Array.from({ length: 41 }, (_, i) => `Mazo ${i}`) })[0]).toMatch(/hasta 40/);
+  });
+});

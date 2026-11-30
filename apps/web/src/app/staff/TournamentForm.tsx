@@ -5,7 +5,7 @@ import { PR_RULES, estimateTournamentMinutes, estimateWindowDays, recommendedSwi
 import { createTournament, updateTournament } from "@/actions/staff";
 import { useToast } from "@/components/client";
 import { Icon } from "@/components/Icon";
-import { CATEGORY, PRIZE_KIND, PRIZE_KINDS, PRIZE_PLACES, type Prize } from "@/lib/game";
+import { CATEGORY, PRIZE_CHOICES, PRIZE_KIND, PRIZE_KINDS, PRIZE_PLACES, type Prize } from "@/lib/game";
 import { RANK_NAMES } from "@/lib/ranks";
 import { describeRestrictions, type Restrictions } from "@/lib/restrictions";
 
@@ -13,7 +13,7 @@ type Session = { startsAt: string; rounds: string };
 export type FormValue = {
   name: string; club: string; category: string; format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number;
   pace: string; windowHours: number; sessions: Session[]; starts_at: string; checkin_minutes: number; capacity: number; deck_policy: string;
-  restrictions: Restrictions; min_rank: number; prizes: string; notes: string; round_minutes: string; expected: number; invite_only: boolean; prize_list: Prize[];
+  restrictions: Restrictions; min_rank: number; prizes: string; notes: string; round_minutes: string; expected: number; invite_only: boolean; prize_list: Prize[]; prize_hours: number;
 };
 
 const toLocal = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -23,7 +23,7 @@ export function defaultForm(): FormValue {
   return {
     name: "", club: "", category: "comunitario", format: "swiss_topcut", swiss_rounds: 5, top_cut: 4, swiss_best_of: 1, top_best_of: 3,
     pace: "en_vivo", windowHours: 24, sessions: [{ startsAt: toLocal(d), rounds: "1,2,3" }], starts_at: toLocal(d), checkin_minutes: 30, capacity: 32,
-    deck_policy: "por_ronda", restrictions: {}, min_rank: 0, prizes: "", notes: "", round_minutes: "", expected: 24, invite_only: false, prize_list: [],
+    deck_policy: "por_ronda", restrictions: {}, min_rank: 0, prizes: "", notes: "", round_minutes: "", expected: 24, invite_only: false, prize_list: [], prize_hours: 48,
   };
 }
 
@@ -115,6 +115,7 @@ export function TournamentForm({ initial, id, locked, superadmin }: { initial?: 
   const set = <K extends keyof FormValue>(k: K, v: FormValue[K]) => setF((x) => ({ ...x, [k]: v }));
   const setR = (patch: Partial<Restrictions>) => setF((x) => ({ ...x, restrictions: { ...x.restrictions, ...patch } }));
   const rules = describeRestrictions(f.restrictions);
+  const [archText, setArchText] = useState((f.restrictions.allowedArchetypes ?? []).join("\n"));
   const effPolicy = f.deck_policy === "libre" && rules.length ? "por_ronda" : f.deck_policy;
 
   const estimate = useMemo(() => {
@@ -134,7 +135,12 @@ export function TournamentForm({ initial, id, locked, superadmin }: { initial?: 
       name: f.name, club: f.club, swiss_rounds: f.swiss_rounds, top_cut: f.top_cut, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of,
       pace, starts_at: startsAt.toISOString(), checkin_minutes: f.checkin_minutes, capacity: f.capacity, min_rank: f.min_rank,
       prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, invite_only: f.invite_only,
-      prize_list: f.prize_list.map((x) => ({ ...x, detail: x.detail.trim() })).filter((x) => x.detail),
+      prize_hours: f.prize_hours,
+      prize_list: f.prize_list.filter((x) => x.detail.trim()).map(({ optionsText, ...x }) => {
+        const choice = x.choice ?? "none";
+        const options = choice === "lista" ? (optionsText ?? (x.options ?? []).join("\n")).split("\n").map((o) => o.trim()).filter(Boolean) : undefined;
+        return { place: x.place, kind: x.kind, detail: x.detail.trim(), ...(choice !== "none" ? { choice } : {}), ...(options ? { options } : {}) };
+      }),
     };
     if (!locked) Object.assign(base, { category: f.category, format: f.format, deck_policy: f.deck_policy, restrictions: f.restrictions });
     return base;
@@ -144,6 +150,8 @@ export function TournamentForm({ initial, id, locked, superadmin }: { initial?: 
     setError(null);
     if (f.name.trim().length < 3) return setError("Ponle nombre al torneo.");
     if (f.prize_list.some((x) => !x.detail.trim())) return setError("Describe cada premio o quita los que estén vacíos.");
+    const badList = f.prize_list.find((x) => x.choice === "lista" && (x.optionsText ?? (x.options ?? []).join("\n")).split("\n").filter((o) => o.trim()).length < 2);
+    if (badList) return setError(`“${badList.detail || "Un premio"}”: pon al menos 2 opciones, una por línea.`);
     start(async () => {
       const r = id ? await updateTournament(id, payload()) : await createTournament(payload(), publish);
       if (r && !r.ok) return setError(r.error);
@@ -236,6 +244,12 @@ export function TournamentForm({ initial, id, locked, superadmin }: { initial?: 
               <label key={k} className="check"><input type="checkbox" disabled={locked} checked={!!f.restrictions[k]} onChange={(e) => setR({ [k]: e.target.checked || undefined })} /><span className="cb">{f.restrictions[k] && <Icon name="check" size={16} weight={3} />}</span><span>{l}</span></label>
             ))}
           </div>
+          <div className="fld">
+            <label htmlFor="arch">Mazos permitidos (opcional, uno por línea)</label>
+            <textarea id="arch" className="inp" rows={5} disabled={locked} value={archText} placeholder={"Déjalo vacío para permitir cualquier mazo.\nEj.\nCharizard Entei\nSuicune Baxcalibur"}
+              onChange={(e) => { setArchText(e.target.value); const list = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean); setR({ allowedArchetypes: list.length ? list : undefined }); }} />
+            <span className="xs">{(f.restrictions.allowedArchetypes ?? []).length ? `${f.restrictions.allowedArchetypes!.length} mazos. El jugador elige uno de la lista al declarar.` : "Con lista, el jugador elige su mazo de ella; sin lista, escribe el arquetipo."}</span>
+          </div>
           <div className="fld"><label htmlFor="free">Otra regla (la revisa el juez)</label><input id="free" className="inp" disabled={locked} value={f.restrictions.freeText ?? ""} maxLength={140} onChange={(e) => setR({ freeText: e.target.value || undefined })} /></div>
         </section>
 
@@ -265,6 +279,13 @@ export function TournamentForm({ initial, id, locked, superadmin }: { initial?: 
                 </div>
                 <div className="fld"><label htmlFor={`pd${i}`}>Qué se lleva</label>
                   <input id={`pd${i}`} className="inp" maxLength={80} value={p.detail} placeholder={PRIZE_KIND[p.kind]?.hint} onChange={(e) => upd({ detail: e.target.value })} /></div>
+                <div className="fld"><label htmlFor={`pc${i}`}>Cómo se escoge</label>
+                  <select id={`pc${i}`} className="inp" value={p.choice ?? "none"} onChange={(e) => upd({ choice: e.target.value as Prize["choice"] })}>{PRIZE_CHOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+                {p.choice === "lista" && (
+                  <div className="fld"><label htmlFor={`po${i}`}>Opciones (de 2 a 12, una por línea)</label>
+                    <textarea id={`po${i}`} className="inp" rows={4} value={p.optionsText ?? (p.options ?? []).join("\n")} onChange={(e) => upd({ optionsText: e.target.value })} placeholder={"Ej.\nCarta ★★ 1\nCarta ★★ 2"} /></div>
+                )}
+                {p.choice === "libre" && <span className="xs">El ganador escribe el nombre de la carta que quiere (sin datos de contacto). Asegúrate de poder entregar cualquiera.</span>}
               </div>
             );
           })}
@@ -276,6 +297,11 @@ export function TournamentForm({ initial, id, locked, superadmin }: { initial?: 
           {f.prize_list.some((x) => x.kind === "dinero") && (
             <p className="xs">Si cobras inscripción y das premios en dinero, revisa las reglas de concursos de tu país. Reta no cobra ni entrega premios.</p>
           )}
+          {f.prize_list.length > 0 && (
+            <div className="fld" style={{ maxWidth: 260 }}><label htmlFor="ph">Plazo de entrega (horas después del torneo)</label>
+              <NumInput id="ph" className="inp" min={1} max={336} value={f.prize_hours} onValue={(n) => set("prize_hours", n)} /></div>
+          )}
+          {f.prize_list.some((x) => x.kind === "carta") && <p className="xs">Por intercambio en Pocket: revisa que puedas intercambiar esas cartas (rareza y recursos de intercambio del juego). Reta no puede verificarlo.</p>}
           <div className="fld"><label htmlFor="pz">Cómo y cuándo se entregan</label><textarea id="pz" className="inp" maxLength={200} value={f.prizes} onChange={(e) => set("prizes", e.target.value)} placeholder="Ej. Por intercambio en el juego dentro de las 48 h siguientes al torneo" /></div>
         </section>
       </div>

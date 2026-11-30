@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Icon } from "@/components/Icon";
 import { requireMe } from "@/lib/auth";
 import { rankFromPR } from "@/lib/game";
 import { loadTournament } from "@/lib/tournament";
@@ -15,6 +17,7 @@ export default async function Resultado({ params }: { params: Promise<{ id: stri
   const supabase = await supabaseServer();
   const { data: r } = await supabase.from("results").select("*").eq("tournament_id", id).eq("user_id", me.id).maybeSingle();
   if (!r) notFound();
+  const { count: prizes } = await supabase.from("prize_awards").select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("user_id", me.id);
   const { count } = await supabase.from("results").select("registration_id", { count: "exact", head: true }).eq("tournament_id", id);
   const before = Math.max(0, me.pr - r.pr_delta);
   const rankBefore = rankFromPR(before);
@@ -22,6 +25,7 @@ export default async function Resultado({ params }: { params: Promise<{ id: stri
   const b = r.pr_breakdown as { wins?: number; losses?: number; draws?: number; unplayed?: number; rondasSinJugar?: number; placementBonus?: number; multiplier?: number; eligible?: boolean; reason?: string };
   return (
     <main className="app" style={{ minHeight: "auto" }}>
+      {!!prizes && <Link href="/premios" className="banner n4" style={{ background: "var(--lime)", color: "var(--bg)" }}><Icon name="gift" size={20} />Ganaste premio: elígelo y sigue su entrega</Link>}
       <ResultSteps
         tournament={{ name: t.name, code: t.code, top: t.top_cut, category: t.category }}
         result={{ placement: r.placement, wins: r.wins, losses: r.losses, draws: r.draws, prDelta: r.pr_delta, newMedals: r.new_medals, players: count ?? 0 }}
