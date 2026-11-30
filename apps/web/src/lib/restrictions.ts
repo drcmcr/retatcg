@@ -7,6 +7,8 @@ export type Restrictions = {
 /** Prefijo de la regla de lista de mazos (el formulario de mazo la muestra como selector, no como casilla). */
 export const ARCH_RULE = "Solo estos mazos: ";
 export const allowedArchetypes = (raw: Record<string, unknown> | null | undefined): string[] => ((raw ?? {}) as Restrictions).allowedArchetypes ?? [];
+/** Con lista cerrada (2 o más mazos) se declara eligiendo uno: sin captura y aprobado al instante (declaresByPick del motor). */
+export const declaresByPick = (raw: Record<string, unknown> | null | undefined): boolean => allowedArchetypes(raw).length >= 2;
 
 export function describeRestrictions(raw: Record<string, unknown> | null | undefined): string[] {
   const r = (raw ?? {}) as Restrictions;

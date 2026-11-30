@@ -62,7 +62,7 @@ export default async function Control({ params }: { params: Promise<{ id: string
       <LiveRefresh channel={`staff-${t.id}`} watch={[{ table: "matches", filter: `tournament_id=eq.${t.id}` }, { table: "registrations", filter: `tournament_id=eq.${t.id}` }, { table: "tournaments", filter: `id=eq.${t.id}` }, { table: "rounds", filter: `tournament_id=eq.${t.id}` }, { table: "cases", filter: `tournament_id=eq.${t.id}` }]} />
       <div className="row between wrap">
         <div className="col" style={{ gap: 2 }}>
-          <h1 className="t1">{t.status === "running" && round ? `Ronda ${round.number}${round.stage === "swiss" && t.format !== "single_elim" ? ` de ${t.swiss_rounds}` : " · eliminación"}` : t.name}</h1>
+          <h1 className="t1">{t.status === "running" && round ? `Ronda ${round.number}${round.stage === "swiss" && t.format !== "single_elim" ? ` de ${t.swiss_rounds}${t.format === "groups" ? " · grupos" : ""}` : t.format === "groups" ? " · play offs" : " · eliminación"}` : t.name}</h1>
           <span className="sm">{t.name} · {CATEGORY[t.category]?.label} · {formatLabel(t)} · {PACE_LABEL[t.pace.kind]} · código <span className="mono">{t.code}</span></span>
         </div>
         <div className="row wrap">
@@ -180,7 +180,7 @@ export default async function Control({ params }: { params: Promise<{ id: string
                 </span>
               )}
               <ActionButton action={nextRound} args={[t.id, round.number]} disabled={pending > 0} ok="Listo.">
-                {autoOn && !round.auto_hold && !pending ? "Ya: " : ""}{round.stage === "swiss" && round.number >= t.swiss_rounds ? (t.format === "swiss_topcut" ? "Empezar top cut" : "Terminar torneo") : current.filter((m) => m.b).length === 1 && round.stage === "top" ? "Terminar torneo" : `Emparejar ronda ${round.number + 1}`}
+                {autoOn && !round.auto_hold && !pending ? "Ya: " : ""}{round.stage === "swiss" && round.number >= t.swiss_rounds ? (t.format === "swiss_topcut" ? "Empezar top cut" : t.format === "groups" ? "Empezar play offs" : "Terminar torneo") : current.length === 1 && round.stage === "top" ? "Terminar torneo" : `Emparejar ronda ${round.number + 1}`}
               </ActionButton>
               {autoOn && (
                 <ActionButton className="btn g sm" action={setRoundHold} args={[t.id, !round.auto_hold]} ok={round.auto_hold ? "Avance automático reanudado." : "Avance automático detenido."}>

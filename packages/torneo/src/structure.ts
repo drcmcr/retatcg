@@ -77,13 +77,16 @@ export interface AutoAdvanceSituation {
   held: boolean;
   /** Por jornadas: la siguiente ronda es de la misma jornada (si no, espera a su fecha y al staff). */
   nextInSameSession: boolean;
+  /** La ronda que acaba de terminar es la final: lo que sigue es cerrar el torneo, no otra ronda. */
+  isFinal?: boolean;
 }
 
 /** ¿Se empareja sola la siguiente ronda? Espera un minuto y nunca con casos abiertos, pausa o freno del staff. */
 export function autoAdvanceDue(s: AutoAdvanceSituation): boolean {
   if (!s.enabled || s.pace === "ventana" || !s.allConfirmed || s.readyAt === null) return false;
   if (s.openCases > 0 || s.paused || s.held) return false;
-  if (s.pace === "jornadas" && !s.nextInSameSession) return false;
+  // Por jornadas no salta a otra fecha; después de la final no hay otra fecha: el torneo se cierra solo.
+  if (s.pace === "jornadas" && !s.nextInSameSession && !s.isFinal) return false;
   return s.now >= s.readyAt + TIMING.autoAdvanceGrace * 1000;
 }
 

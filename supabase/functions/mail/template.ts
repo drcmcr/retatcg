@@ -230,8 +230,9 @@ function seatsLine(t: ListedTournament): string {
 }
 
 /** Formato legible desde los campos del torneo. */
-export function formatText(f: { format: string; swiss_rounds: number; swiss_best_of: number; top_cut: number; top_best_of: number }): string {
+export function formatText(f: { format: string; swiss_rounds: number; swiss_best_of: number; top_cut: number; top_best_of: number; group_count?: number; group_advance?: number }): string {
   if (f.format === "single_elim") return `Eliminación directa Bo${f.top_best_of}`;
+  if (f.format === "groups") return `${f.group_count ?? 4} grupos Bo${f.swiss_best_of} + Play offs Bo${f.top_best_of}`;
   const swiss = `Suizo ${f.swiss_rounds} rondas Bo${f.swiss_best_of}`;
   return f.format === "swiss_topcut" && f.top_cut >= 2 ? `${swiss} + Top ${f.top_cut} Bo${f.top_best_of}` : swiss;
 }

@@ -13,7 +13,7 @@ export async function register(tournamentId: string) {
 export async function unregister(tournamentId: string) { return callRpc("unregister", { p_tournament: tournamentId }); }
 export async function checkin(tournamentId: string) { return callRpc("checkin", { p_tournament: tournamentId }); }
 export async function dropTournament(tournamentId: string) { return callRpc("drop_tournament", { p_tournament: tournamentId }); }
-export async function declareDeck(tournamentId: string, round: number, archetype: string, screenshot: string) {
+export async function declareDeck(tournamentId: string, round: number, archetype: string, screenshot: string | null) {
   return callRpc("declare_deck", { p_tournament: tournamentId, p_round: round, p_archetype: archetype, p_screenshot: screenshot });
 }
 

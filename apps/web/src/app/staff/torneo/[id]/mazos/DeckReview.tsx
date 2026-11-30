@@ -3,7 +3,7 @@ import { useState } from "react";
 import { reviewDeck } from "@/actions/staff";
 import { useAction } from "@/components/client";
 
-type Deck = { id: string; player: string; archetype: string; round: number; url: string | null; note: string | null };
+type Deck = { id: string; player: string; archetype: string; round: number; url: string | null; picked?: boolean; note: string | null };
 
 export function DeckReview({ decks, rules }: { decks: Deck[]; rules: string[] }) {
   const [sel, setSel] = useState(0);
@@ -22,7 +22,7 @@ export function DeckReview({ decks, rules }: { decks: Deck[]; rules: string[] })
       <div className="grid2" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)" }}>
         <div className="chk n6" style={{ padding: 12 }}>
           <div className="panel n4" style={{ display: "grid", placeItems: "center", minHeight: 300 }}>
-            {d.url ? <a href={d.url} target="_blank" rel="noreferrer"><img src={d.url} alt={`Mazo de ${d.player}`} style={{ maxWidth: "100%", maxHeight: 520 }} /></a> : <span className="sm">No se pudo cargar la captura.</span>}
+            {d.url ? <a href={d.url} target="_blank" rel="noreferrer"><img src={d.url} alt={`Mazo de ${d.player}`} style={{ maxWidth: "100%", maxHeight: 520 }} /></a> : <span className="sm">{d.picked ? "Elegido de la lista del torneo (sin captura)." : "No se pudo cargar la captura."}</span>}
           </div>
         </div>
         <div className="col" style={{ gap: 10 }}>

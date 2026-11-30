@@ -6,6 +6,52 @@ import { useAction } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { CaptureUpload } from "@/components/Upload";
 
+/**
+ * Lista cerrada de mazos: el jugador elige uno con un botón. Sin captura y aprobado al instante,
+ * porque todos los mazos de la lista ya están permitidos.
+ */
+export function DeckPick({ tournamentId, round, list, rules, initialArchetype, code, fixed }: { tournamentId: string; round: number; list: string[]; rules: string[]; initialArchetype: string; code: string; fixed: boolean }) {
+  const [archetype, setArchetype] = useState(list.includes(initialArchetype) ? initialArchetype : "");
+  const [checks, setChecks] = useState<boolean[]>(() => rules.map(() => false));
+  const { run, pending } = useAction();
+  const router = useRouter();
+  const ready = list.includes(archetype) && checks.every(Boolean);
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <div role="radiogroup" aria-label="Tu mazo" className="col" style={{ gap: 8 }}>
+        <span className="lbl">Elige tu mazo{fixed ? "" : ` para la ronda ${round}`}</span>
+        {list.map((a) => {
+          const on = archetype === a;
+          return (
+            <button key={a} type="button" role="radio" aria-checked={on} className={`btn ${on ? "p" : "g"}`} style={{ justifyContent: "space-between" }}
+              onClick={() => setArchetype(a)}>
+              <span>{a}</span>
+              {on && <Icon name="check" size={18} weight={3} />}
+            </button>
+          );
+        })}
+      </div>
+      {rules.length > 0 && (
+        <div className="col">
+          <span className="lbl">Revisa tu mazo</span>
+          {rules.map((r, i) => (
+            <label key={r} className="check">
+              <input type="checkbox" checked={checks[i]} onChange={(e) => setChecks((c) => c.map((v, k) => (k === i ? e.target.checked : v)))} />
+              <span className="cb">{checks[i] && <Icon name="check" size={16} weight={3} />}</span>
+              <span>{r}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      <span className="hint"><Icon name="info" size={15} />Todos los mazos de la lista están aprobados: no subes captura ni esperas revisión.{fixed ? "" : " Puedes cambiarlo hasta que salga el emparejamiento."}</span>
+      <button className="btn p" disabled={!ready || pending}
+        onClick={() => run(() => declareDeck(tournamentId, round, archetype, null), { ok: `Mazo declarado: ${archetype}.`, then: () => router.push(`/torneo/${code}`) })}>
+        {pending ? "Declarando…" : archetype ? `Usar ${archetype}` : "Elige un mazo"}
+      </button>
+    </div>
+  );
+}
+
 export function DeckForm({ tournamentId, userId, round, rules, list = [], initialArchetype, code }: { tournamentId: string; userId: string; round: number; rules: string[]; list?: string[]; initialArchetype: string; code: string }) {
   const [archetype, setArchetype] = useState(initialArchetype);
   const [path, setPath] = useState<string | null>(null);

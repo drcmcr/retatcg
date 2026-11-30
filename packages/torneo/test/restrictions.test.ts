@@ -80,3 +80,12 @@ describe("lista de mazos permitidos", () => {
     expect(validateRestrictionsConfig({ allowedArchetypes: Array.from({ length: 41 }, (_, i) => `Mazo ${i}`) })[0]).toMatch(/hasta 40/);
   });
 });
+
+import { declaresByPick } from "../src";
+describe("mazo elegido de la lista", () => {
+  it("con lista se declara con un botón, sin captura; sin lista o con un solo mazo, con captura", () => {
+    expect(declaresByPick({ allowedArchetypes: ["Charizard Entei", "M Lucario"] })).toBe(true);
+    expect(declaresByPick({})).toBe(false);
+    expect(declaresByPick({ allowedArchetypes: ["Solo"] })).toBe(false);
+  });
+});

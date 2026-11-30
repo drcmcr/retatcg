@@ -62,8 +62,9 @@ export const PRIZE_KIND = Object.fromEntries(PRIZE_KINDS.map((k) => [k.kind, k])
 const PLACE_ORDER = PRIZE_PLACES.map(([p]) => p);
 export const sortPrizes = (list: Prize[]) => [...list].sort((a, b) => PLACE_ORDER.indexOf(a.place) - PLACE_ORDER.indexOf(b.place));
 
-export function formatLabel(t: { format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number }): string {
+export function formatLabel(t: { format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number; group_count?: number; group_advance?: number }): string {
   if (t.format === "single_elim") return `Eliminación directa · Bo${t.top_best_of}`;
+  if (t.format === "groups") return `${t.group_count ?? 4} grupos Bo${t.swiss_best_of} · play offs Bo${t.top_best_of} (pasan ${t.group_advance ?? 2})`;
   const swiss = `Suizo ${t.swiss_rounds} rondas Bo${t.swiss_best_of}`;
   return t.format === "swiss_topcut" ? `${swiss} · top ${t.top_cut} Bo${t.top_best_of}` : swiss;
 }
@@ -77,7 +78,7 @@ export function lockedOnPublish(t: LockFields): string[] {
   const restr = t.restrictions && Object.keys(t.restrictions).length > 0;
   return [
     `Categoría: ${CATEGORY[t.category]?.label ?? t.category}`,
-    `Tipo de torneo y partidas: ${t.format === "single_elim" ? "eliminación directa" : t.format === "swiss" ? "solo suizo" : "suizo + top cut"} · ${t.format === "single_elim" ? `Bo${t.top_best_of}` : `Bo${t.swiss_best_of}${t.format === "swiss_topcut" ? ` y top Bo${t.top_best_of}` : ""}`}`,
+    `Tipo de torneo y partidas: ${t.format === "single_elim" ? "eliminación directa" : t.format === "swiss" ? "solo suizo" : t.format === "groups" ? "grupos + play offs" : "suizo + top cut"} · ${t.format === "single_elim" ? `Bo${t.top_best_of}` : `Bo${t.swiss_best_of}${t.format === "swiss_topcut" || t.format === "groups" ? ` y ${t.format === "groups" ? "play offs" : "top"} Bo${t.top_best_of}` : ""}`}`,
     `Mazo: ${DECK_LABEL[t.deck_policy] ?? t.deck_policy}${restr ? " con restricciones" : ""}`,
   ];
 }

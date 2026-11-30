@@ -56,6 +56,27 @@ async function players(sql: Sql, tournamentId: string): Promise<Row[]> {
     order by r.created_at`;
 }
 
+/** Grupos armados (group_no) en orden fijo de inscripción: el calendario de todos contra todos no cambia entre rondas. */
+function groupsOf(regs: Row[]): string[][] {
+  const out: string[][] = [];
+  for (const r of regs) {
+    if (r.group_no === null || r.group_no === undefined) continue;
+    (out[r.group_no] ??= []).push(r.id);
+  }
+  return out.map((g) => g ?? []);
+}
+
+/** Rondas que tendrá el torneo con los jugadores presentes (para completar las jornadas al empezar). */
+function plannedRounds(t: Row, players: number, groupRounds: number): number {
+  switch (t.format) {
+    case "swiss": return t.swiss_rounds;
+    case "swiss_topcut": return t.swiss_rounds + E.eliminationRounds(Math.min(t.top_cut, players));
+    case "single_elim": return E.eliminationRounds(players);
+    case "groups": return groupRounds + E.eliminationRounds(Math.min(players, t.group_count * t.group_advance));
+    default: return t.swiss_rounds;
+  }
+}
+
 function label(reg: Row | undefined): string {
   return reg?.username ?? reg?.guest_name ?? "Jugador";
 }
@@ -100,7 +121,7 @@ async function createRound(sql: Sql, t: Row, number: number, stage: "swiss" | "t
     // El cambio de formato se avisa en la mesa: el top cut suele jugarse a otra cantidad de partidas.
     const rule = bestOf === 3 ? "al mejor de 3, gana quien gane 2 partidas" : "una sola partida";
     const body = bye ? "Esta ronda no juegas: sumas la victoria."
-      : stage === "top" ? `${t.name} · Top cut: ${rule}.` : `${t.name} · ${rule[0]!.toUpperCase()}${rule.slice(1)}.`;
+      : stage === "top" ? `${t.name} · ${t.format === "groups" ? "Play offs" : "Top cut"}: ${rule}.` : `${t.name} · ${rule[0]!.toUpperCase()}${rule.slice(1)}.`;
     await sql`select public._notify(${a?.user_id ?? null}::uuid, 'ronda', ${title}, ${body}, ${"/mesa/" + m.id})`;
     if (b) await sql`select public._notify(${b.user_id ?? null}::uuid, 'ronda', ${`Ronda ${number}: Mesa ${p.table} contra ${label(a)}`}, ${body}, ${"/mesa/" + m.id})`;
   }
@@ -130,17 +151,37 @@ export async function startTournament(sql: Sql, tournamentId: string, actor: str
     const seed = `${t.lot_seed}:1`;
     let pairings: E.Pairing[];
     let stage: "swiss" | "top";
+    let groupRounds = 0;
     if (t.format === "single_elim") {
       const order = E.shuffle(regs.map((r) => r.id as string), E.seededRandom(seed));
       pairings = E.firstEliminationRound(order);
       stage = "top";
+    } else if (t.format === "groups") {
+      // Siembra: por rango al empezar (sorteo entre iguales) y reparto en serpiente.
+      const shuffled = E.shuffle(regs.map((r) => r.id as string), E.seededRandom(seed));
+      const seeded = [...shuffled].sort((x, y) => (byId.get(y)!.rank_at_start ?? 0) - (byId.get(x)!.rank_at_start ?? 0));
+      const assigned = E.assignGroups(seeded, E.effectiveGroups(regs.length, t.group_count));
+      assigned.forEach((g, gi) => g.forEach((id) => { byId.get(id)!.group_no = gi; }));
+      for (const [gi, g] of assigned.entries()) {
+        await tx`update public.registrations set group_no = ${gi} where id in ${tx(g)}`;
+      }
+      const groups = groupsOf(regs);
+      groupRounds = Math.max(...groups.map((g) => E.groupRoundCount(g.length)));
+      t.swiss_rounds = groupRounds;
+      pairings = E.groupStageRound(groups, 1);
+      stage = "swiss";
     } else {
       pairings = E.pairSwissRound({ players: regs.map((r) => ({ id: r.id })), matches: [], seed }).pairings;
       stage = "swiss";
     }
-    await tx`update public.tournaments set status = 'running', started_at = now() where id = ${tournamentId}`;
+    // Por jornadas, las rondas finales que falten (top cut, play offs) van a la última jornada.
+    if (t.pace?.kind === "jornadas" && Array.isArray(t.pace.sessions)) {
+      t.pace = { ...t.pace, sessions: E.completeSessions(t.pace.sessions, plannedRounds(t, regs.length, groupRounds)) };
+    }
+    await tx`update public.tournaments set status = 'running', started_at = now(), swiss_rounds = ${t.swiss_rounds},
+             pace = ${tx.json(t.pace)} where id = ${tournamentId}`;
     await createRound(tx, t, 1, stage, pairings, seed, byId);
-    await audit(tx, tournamentId, actor, "Empezó el torneo", { jugadores: regs.length, ...closed });
+    await audit(tx, tournamentId, actor, "Empezó el torneo", { jugadores: regs.length, ...closed, ...(groupRounds ? { grupos: groupsOf(regs).length } : {}) });
     return { round: 1, tables: pairings.length };
   });
 }
@@ -166,6 +207,30 @@ export async function nextRound(sql: Sql, tournamentId: string, actor: string | 
       const engPlayers = regs.map((r) => ({ id: r.id as string, dropped: r.status === "dropped" }));
       // Si ya no quedan al menos 2 jugadores activos (retiros, ausencias), el suizo termina aquí.
       const active = engPlayers.filter((p) => !p.dropped).length;
+      if (t.format === "groups") {
+        const groups = groupsOf(regs);
+        const dropped = new Set(engPlayers.filter((p) => p.dropped).map((p) => p.id));
+        if (t.current_round < t.swiss_rounds && active >= 2) {
+          const pairings = E.groupStageRoundActive(groups, number, dropped);
+          await createRound(tx, t, number, "swiss", pairings, seed, byId);
+          await audit(tx, tournamentId, actor, `Emparejó la ronda ${number}`, { mesas: pairings.length });
+          return { round: number, stage: "swiss" };
+        }
+        // Play offs: tabla de cada grupo (sin retirados) y cruce de grupos.
+        const ranked = groups.map((g) => E.computeStandings(
+          g.map((id) => ({ id, dropped: dropped.has(id) })),
+          records.filter((m) => g.includes(m.a) && (m.b === null || g.includes(m.b))),
+          { lotSeed: t.lot_seed },
+        ).filter((s) => !s.dropped).map((s) => s.playerId));
+        const seeds = E.playoffSeeds(ranked, t.group_advance);
+        if (seeds.length >= 2) {
+          const pairings = E.playoffFirstRound(ranked, t.group_advance);
+          await createRound(tx, t, number, "top", pairings, seed, byId);
+          await audit(tx, tournamentId, actor, "Empezaron los play offs", { jugadores: seeds.length });
+          return { round: number, stage: "top" };
+        }
+        return finalizeInTx(tx, t, actor);
+      }
       if (t.current_round < t.swiss_rounds && active >= 2) {
         const { pairings } = E.pairSwissRound({ players: engPlayers, matches: records, seed });
         await createRound(tx, t, number, "swiss", pairings, seed, byId);

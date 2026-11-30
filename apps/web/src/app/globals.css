@@ -204,6 +204,7 @@ a.li:hover, button.li:hover { background: #22222C; }
 .banner { padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 700; }
 .banner.warn { background: var(--warn); color: var(--bg); }
 .banner.err { background: var(--err); color: var(--bg); }
+.banner.ok { background: var(--ok); color: var(--bg); }
 
 /* ---------- escritorio (staff) ---------- */
 .desk { min-height: 100dvh; display: grid; grid-template-columns: 240px minmax(0, 1fr); }

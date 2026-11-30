@@ -129,7 +129,7 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
     <main className="screen">
       <LiveRefresh channel={`mesa-${m.id}`} watch={watch} />
       <Header
-        title={`Ronda ${round.number}${totalRounds && round.stage === "swiss" ? ` de ${totalRounds}` : round.stage === "top" ? " · Top" : ""} · Mesa ${m.table_no}`}
+        title={`Ronda ${round.number}${totalRounds && round.stage === "swiss" ? ` de ${totalRounds}` : round.stage === "top" ? (t.format === "groups" ? " · Play offs" : " · Top") : ""} · Mesa ${m.table_no}`}
         ends={round.status === "paused" ? null : round.ends_at}
         paused={round.status === "paused" ? round.paused_remaining : null}
         window={t.pace.kind === "ventana"}

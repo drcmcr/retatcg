@@ -141,3 +141,16 @@ export function validateSessions(sessions: readonly Session[], totalRounds: numb
   }
   return errors;
 }
+
+/**
+ * Completa el calendario: las rondas que van después de la última asignada (el top cut o los play offs)
+ * se juegan en la última jornada. Las rondas que faltan en medio no se inventan: las marca validateSessions.
+ */
+export function completeSessions<S extends { rounds: readonly number[] }>(sessions: readonly S[], totalRounds: number): S[] {
+  if (!sessions.length) return [];
+  const last = Math.max(0, ...sessions.flatMap((s) => s.rounds));
+  const extra: number[] = [];
+  for (let r = last + 1; r <= totalRounds; r++) extra.push(r);
+  if (!extra.length) return sessions.map((s) => ({ ...s, rounds: [...s.rounds] }));
+  return sessions.map((s, i) => (i === sessions.length - 1 ? { ...s, rounds: [...s.rounds, ...extra] } : { ...s, rounds: [...s.rounds] }));
+}

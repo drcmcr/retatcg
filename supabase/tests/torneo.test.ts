@@ -890,3 +890,128 @@ describe("ajustes de la auditoría", () => {
     expect((await sql`select confirmed_how from public.matches where id = ${m!.id}`)[0]!.confirmed_how).toBe("ausencia");
   });
 });
+
+describe("ajustes de Interprimates", () => {
+  const soon = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const shortly = new Date(Date.now() + 10 * 60_000).toISOString();
+  const orgId = async () => (await sql`select id from public.profiles where username = 'bets'`)[0]!.id as string;
+  async function fill(id: string, prefix: string, n: number): Promise<string[]> {
+    const out: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const p = await newUser(`${prefix}${i}`);
+      await as(p, (tx) => tx`select public.register(${id})`);
+      await as(p, (tx) => tx`select public.checkin(${id})`);
+      out.push(p);
+    }
+    return out;
+  }
+
+  it("con lista de mazos se elige con un botón: sin captura, aprobado y sin aviso al staff", async () => {
+    const org = await orgId();
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Botón", category: "casual", format: "swiss", swiss_rounds: 2, deck_policy: "por_ronda",
+      restrictions: { allowedArchetypes: ["Charizard Entei", "M Lucario", "Dedenne Indeedee"] }, starts_at: soon(30),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const p = await newUser("boton1");
+    await as(p, (tx) => tx`select public.register(${id})`);
+    await as(p, (tx) => tx`select public.declare_deck(${id}, 1, 'm lucario', null)`);
+    await as(p, (tx) => tx`select public.declare_deck(${id}, 1, 'Dedenne Indeedee', null)`);
+    const [d] = await sql`select archetype, screenshot, status from public.deck_declarations where tournament_id = ${id}`;
+    expect(d).toEqual({ archetype: "Dedenne Indeedee", screenshot: null, status: "approved" });
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${org} and title like '%por revisar en Copa Botón'`)[0]!.n).toBe(0);
+    await expect(as(p, (tx) => tx`select public.declare_deck(${id}, 2, 'Mewtwo ex', null)`)).rejects.toThrow(/lista de mazos permitidos/);
+  });
+
+  it("sin lista los mazos se revisan, y el staff recibe un solo aviso con el conteo", async () => {
+    const org = await orgId();
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Conteo", category: "casual", format: "swiss", swiss_rounds: 1, deck_policy: "fijo", starts_at: soon(30),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const ps = [await newUser("conteo1"), await newUser("conteo2"), await newUser("conteo3")];
+    for (const p of ps) {
+      await as(p, (tx) => tx`select public.register(${id})`);
+      await expect(as(p, (tx) => tx`select public.declare_deck(${id}, 0, 'Control', null)`)).rejects.toThrow(/captura/);
+      await as(p, (tx) => tx`select public.declare_deck(${id}, 0, 'Control', ${`${id}/${p}/x.jpg`})`);
+    }
+    const avisos = await sql`select title, body, read_at from public.notifications where user_id = ${org} and title like '%por revisar en Copa Conteo'`;
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]!.title).toBe("3 mazos por revisar en Copa Conteo");
+    expect(avisos[0]!.body).toBe("Último: conteo3 subió Control.");
+    for (const d of await sql`select id from public.deck_declarations where tournament_id = ${id}`) {
+      await as(org, (tx) => tx`select public.review_deck(${d.id}, true)`);
+    }
+    expect((await sql`select read_at from public.notifications where user_id = ${org} and title like '%por revisar en Copa Conteo'`)[0]!.read_at).not.toBeNull();
+  });
+
+  it("jornadas: el top cut va a la última jornada y se marcan huecos, repetidas y fechas fuera de orden", async () => {
+    const org = await orgId();
+    const base = { name: "Copa Jornadas", category: "casual", format: "swiss_topcut", swiss_rounds: 2, top_cut: 4, starts_at: soon(30) };
+    const s = (h: number, rounds: number[]) => ({ startsAt: soon(h), rounds });
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({ ...base, pace: { kind: "jornadas", sessions: [s(30, [1]), s(54, [2])] } })}) as id`))[0]!.id;
+    const [t] = await sql`select pace from public.tournaments where id = ${id}`;
+    expect(t!.pace.sessions.map((x: { rounds: number[] }) => x.rounds)).toEqual([[1], [2, 3, 4]]);
+    const bad = (sessions: unknown[]) => as(org, (tx) => tx`select public.create_tournament(${sql.json({ ...base, pace: { kind: "jornadas", sessions } })})`);
+    await expect(bad([s(30, [1]), s(54, [3])])).rejects.toThrow(/ronda 2 no está/);
+    await expect(bad([s(30, [1, 2]), s(54, [2])])).rejects.toThrow(/dos jornadas/);
+    await expect(bad([s(54, [1]), s(30, [2])])).rejects.toThrow(/orden de fecha/);
+  });
+
+  it("por jornadas no salta a la otra fecha, pero después de la final el torneo se cierra solo", async () => {
+    const org = await orgId();
+    const past = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Cierre", category: "casual", format: "swiss", swiss_rounds: 2, capacity: 4, starts_at: shortly,
+      pace: { kind: "jornadas", sessions: [{ startsAt: past(20), rounds: [1] }, { startsAt: past(10), rounds: [2] }] },
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    await fill(id, "cierre", 4);
+    await startTournament(sql, id, org);
+    await playRound(id, () => "a");
+    await tick(sql, Date.now() + 61_000);
+    expect((await sql`select current_round from public.tournaments where id = ${id}`)[0]!.current_round).toBe(1);
+    await nextRound(sql, id, org);
+    await playRound(id, () => "a");
+    expect((await sql`select body from public.notifications where user_id = ${org} and title = 'Ronda 2 lista en Copa Cierre'`)[0]!.body).toContain("se cierra solo");
+    await tick(sql, Date.now() + 61_000);
+    expect((await sql`select status from public.tournaments where id = ${id}`)[0]!.status).toBe("finished");
+  });
+
+  it("grupos y play offs: todos contra todos en su grupo, cruces sin repetir grupo y cierre", async () => {
+    const org = await orgId();
+    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Grupos Chica", category: "casual", format: "groups", group_count: 4, group_advance: 2, capacity: 8, starts_at: shortly,
+    })})`)).rejects.toThrow(/al menos 12/);
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Grupos", category: "casual", format: "groups", group_count: 3, group_advance: 2, capacity: 12, starts_at: shortly,
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const ps = await fill(id, "grupo", 10);
+    await startTournament(sql, id, org);
+    const regs = await sql`select id, user_id, group_no from public.registrations where tournament_id = ${id}`;
+    const group = new Map(regs.map((r) => [r.id, r.group_no]));
+    expect(regs.every((r) => r.group_no !== null)).toBe(true);
+    expect([...new Set(regs.map((r) => r.group_no))].sort()).toEqual([0, 1, 2]);
+    const [t1] = await sql`select swiss_rounds, stage from public.tournaments where id = ${id}`;
+    expect(t1).toEqual({ swiss_rounds: 3, stage: "swiss" });
+    const strength = (u: string) => ps.indexOf(u);
+    let guard = 0;
+    while ((await sql`select status from public.tournaments where id = ${id}`)[0]!.status === "running" && guard++ < 10) {
+      await playRound(id, (a, b) => (strength(a) < strength(b) ? "a" : "b"));
+      await nextRound(sql, id, org);
+    }
+    expect((await sql`select status from public.tournaments where id = ${id}`)[0]!.status).toBe("finished");
+    const ms = await sql`select m.a, m.b, r.stage, r.number from public.matches m join public.rounds r on r.id = m.round_id where m.tournament_id = ${id} and m.b is not null`;
+    const groupMs = ms.filter((m) => m.stage === "swiss");
+    expect(groupMs.every((m) => group.get(m.a) === group.get(m.b))).toBe(true);
+    const pairs = groupMs.map((m) => [m.a, m.b].sort().join("|"));
+    expect(new Set(pairs).size).toBe(pairs.length);
+    expect(pairs).toHaveLength(3 + 3 + 6); // grupos de 3, 3 y 4
+    const firstTop = Math.min(...ms.filter((m) => m.stage === "top").map((m) => m.number));
+    expect(ms.filter((m) => m.number === firstTop).every((m) => group.get(m.a) !== group.get(m.b))).toBe(true);
+    const res = await sql`select placement from public.results where tournament_id = ${id} order by placement`;
+    expect(res.map((r) => r.placement)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect((await sql`select count(*)::int n from public.notifications where title like 'Ronda%' and body like '%Play offs:%'`)[0]!.n).toBeGreaterThan(0);
+  });
+});

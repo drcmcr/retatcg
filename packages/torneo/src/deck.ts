@@ -21,8 +21,8 @@ export interface DeckDeclaration {
   /** 0 = declarado en la inscripción. */
   round: number;
   archetype: string;
-  /** Ruta de la captura en el almacenamiento (solo la ve el staff). */
-  screenshot: string;
+  /** Ruta de la captura en el almacenamiento (solo la ve el staff). Sin captura cuando se elige de la lista del torneo. */
+  screenshot: string | null;
 }
 
 /** ¿Se puede declarar (o cambiar) el mazo para esta ronda en este momento? */

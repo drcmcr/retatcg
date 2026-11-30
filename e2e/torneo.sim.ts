@@ -52,8 +52,7 @@ test("torneo completo en vivo", async ({ browser }, info) => {
     // ───── Inscripción, mazo y check-in ─────
     for (const p of PLAYERS) {
       await call(p, "register", { p_tournament: t.id });
-      const uid = [...ids].find(([, w]) => w === p)![0];
-      await call(p, "declare_deck", { p_tournament: t.id, p_round: 1, p_archetype: DECKS[PLAYERS.indexOf(p)]!, p_screenshot: `${t.id}/${uid}/r1.jpg` });
+      await call(p, "declare_deck", { p_tournament: t.id, p_round: 1, p_archetype: DECKS[PLAYERS.indexOf(p)]!, p_screenshot: null });
       await call(p, "checkin", { p_tournament: t.id });
     }
     note("8 jugadores inscritos, con mazo de la lista y check-in", true);
@@ -67,11 +66,11 @@ test("torneo completo en vivo", async ({ browser }, info) => {
       await expect(s1.getByText(/Mazo Meta 01/).first()).toBeVisible();
     });
     const org = await (await browser.newContext({ storageState: stateFile("org") })).newPage();
-    await screen("Inscritos (staff): 8 con check-in y mazo por revisar", org, async () => {
+    await screen("Inscritos (staff): 8 con check-in y mazo elegido de la lista (aprobado solo)", org, async () => {
       await org.goto(`/staff/torneo/${t.id}/inscritos`);
       await expect(org.getByText("Check-in listo").first()).toBeVisible();
       expect(await org.getByText("Check-in listo").count()).toBeGreaterThanOrEqual(8);
-      await expect(org.getByText(/Por revisar/).first()).toBeVisible();
+      await expect(org.getByText(/Aprobado/).first()).toBeVisible();
     });
 
     // ───── Empezar ─────
@@ -94,8 +93,7 @@ test("torneo completo en vivo", async ({ browser }, info) => {
       for (const m of ms!) for (const reg of [m.a, m.b]) {
         if (!reg) continue;
         const w = whoOf.get(reg)!;
-        const uid = [...ids].find(([, x]) => x === w)![0];
-        await call(w, "declare_deck", { p_tournament: t.id, p_round: n + 1, p_archetype: DECKS[(n + PLAYERS.indexOf(w)) % 15]!, p_screenshot: `${t.id}/${uid}/r${n + 1}.jpg` }).catch(() => {});
+        await call(w, "declare_deck", { p_tournament: t.id, p_round: n + 1, p_archetype: DECKS[(n + PLAYERS.indexOf(w)) % 15]!, p_screenshot: null }).catch(() => {});
       }
 
       let lastConfirm = 0;

@@ -56,7 +56,7 @@ async function timed<T>(accion: string, fn: () => Promise<T>): Promise<T> {
 }
 
 // Los 15 mazos reales venían en la imagen del anuncio; aquí van nombres de prueba con la misma forma.
-const DECKS = Array.from({ length: 15 }, (_, i) => `Mazo Meta ${String(i + 1).padStart(2, "0")}`);
+const DECKS = ["Charizard Entei", "Suicune Baxcalibur", "M Altaria Greninja", "Magnezone Miraidon", "Hydreigon M Absol", "M Sceptile Greninja", "Hoopa M Sableye", "Hydreigon M Sableye", "Hoopa M Absol", "M Altaria Igglybuff", "Vespiquen Shuckle", "M Lucario", "M Manectric", "M Diancie M Mewtwo", "Dedenne Indeedee"];
 const PLAYERS = [
   "kairo_mx", "lunaverde", "dr.voltio", "maremoto22", "tita.cards", "elchavo_tcg", "nebula.mx", "pancho_rayo",
   "brisa_gg", "zurdo.mx", "coral_tcg", "ixchel_07", "rex.bajio", "mictlan99", "sol.pocket", "toto_dragon",
@@ -116,7 +116,7 @@ it("simula Interprimates Multiversos completo", { timeout: 600_000 }, async () =
   };
   const one = await tryAs(org, (tx) => tx`select public.create_tournament(${sql.json({ ...config, restrictions: { allowedArchetypes: ["Solo Uno"] } })})`);
   check("Rechaza una lista de mazos con un solo mazo", !!one && /al menos 2/.test(one), one);
-  const dup = await tryAs(org, (tx) => tx`select public.create_tournament(${sql.json({ ...config, restrictions: { allowedArchetypes: ["Mazo Meta 01", "mazo-meta-01"] } })})`);
+  const dup = await tryAs(org, (tx) => tx`select public.create_tournament(${sql.json({ ...config, restrictions: { allowedArchetypes: ["M Lucario", "m-lucario"] } })})`);
   check("Rechaza mazos repetidos aunque cambie la escritura", !!dup && /repetidos/.test(dup), dup);
   const badPrize = await tryAs(org, (tx) => tx`select public.create_tournament(${sql.json({ ...config, prize_list: [{ place: "2", kind: "carta", detail: "Carta", choice: "lista", options: ["Sola"] }] })})`);
   check("Rechaza un premio 'de lista' con menos de 2 opciones", !!badPrize && /2 a 12/.test(badPrize), badPrize);
@@ -168,16 +168,19 @@ it("simula Interprimates Multiversos completo", { timeout: 600_000 }, async () =
   const pick = () => DECKS[Math.floor(rnd() * DECKS.length)]!;
   const outside = await tryAs(users.get("kairo_mx")!, (tx) => tx`select public.declare_deck(${tid}, 1, 'Mazo Prohibido', ${deckPath(users.get("kairo_mx")!, 1)})`);
   check("Rechaza un mazo que no está en la lista", !!outside && /lista de mazos permitidos/.test(outside), outside);
-  const alias = await tryAs(users.get("kairo_mx")!, (tx) => tx`select public.declare_deck(${tid}, 1, 'mazo-meta 03', ${deckPath(users.get("kairo_mx")!, 1)})`);
+  const alias = await tryAs(users.get("kairo_mx")!, (tx) => tx`select public.declare_deck(${tid}, 1, 'm-altaria  GRENINJA', null)`);
   check("Acepta el mazo de la lista escrito distinto (mayúsculas, guiones)", alias === null, alias);
-  const stolen = await tryAs(users.get("lunaverde")!, (tx) => tx`select public.declare_deck(${tid}, 1, ${DECKS[0]!}, ${deckPath(users.get("kairo_mx")!, 1)})`);
-  check("No deja usar la captura de otro jugador", !!stolen, stolen);
+  const [kd] = await sql`select d.archetype, d.screenshot, d.status from public.deck_declarations d join public.registrations r on r.id = d.registration_id where d.tournament_id = ${tid} and r.user_id = ${users.get("kairo_mx")!}`;
+  check("Con lista se elige con un botón: sin captura, aprobado y con el nombre de la lista", kd?.screenshot === null && kd?.status === "approved" && kd?.archetype === "M Altaria Greninja", kd);
   const lazy = ["rex.bajio", "mictlan99", "toto_dragon"]; // no declaran a tiempo
   for (const p of PLAYERS) {
     if (p === "kairo_mx" || lazy.includes(p) || s[p] === "removed") continue;
-    await as(users.get(p)!, (tx) => tx`select public.declare_deck(${tid}, 1, ${pick()}, ${deckPath(users.get(p)!, 1)})`);
+    await as(users.get(p)!, (tx) => tx`select public.declare_deck(${tid}, 1, ${pick()}, null)`);
   }
-  check("El staff recibe aviso de mazos por revisar", (await notes(org, "Mazo por revisar%")).length >= 20);
+  const deckNotes = (await notes(org, "%por revisar%")).length;
+  check("Con lista no llegan avisos de mazos por revisar al staff", deckNotes === 0, deckNotes);
+  const pendingReview = (await sql`select count(*)::int n from public.deck_declarations where tournament_id = ${tid} and status = 'unreviewed'`)[0]!.n;
+  check("Ningún mazo queda pendiente de revisión", pendingReview === 0, pendingReview);
   // Recordatorio de mazo 24 h antes a quien no declaró.
   const reminders = await sql`select public._deck_reminders(${new Date(Date.parse(config.starts_at) - 20 * 3_600_000)}) as n`;
   check("Recordatorio de mazo solo a los que no declararon (3)", reminders[0]!.n === 3, reminders[0]!.n);
@@ -252,7 +255,7 @@ it("simula Interprimates Multiversos completo", { timeout: 600_000 }, async () =
     if (n === 1) check("No deja declarar para la ronda ya emparejada", !!late && /ya está emparejada/.test(late), late);
     for (const m of ms) for (const reg of [m.a, m.b]) {
       if (!reg) continue;
-      await as(regUser.get(reg)!, (tx) => tx`select public.declare_deck(${tid}, ${n + 1}, ${pick()}, ${deckPath(regUser.get(reg)!, n + 1)})`).catch(() => {});
+      await as(regUser.get(reg)!, (tx) => tx`select public.declare_deck(${tid}, ${n + 1}, ${pick()}, null)`).catch(() => {});
     }
 
     for (const m of ms) {
@@ -386,8 +389,9 @@ it("simula Interprimates Multiversos completo", { timeout: 600_000 }, async () =
     const [rr] = await sql`select ready_notified_at, auto_hold from public.rounds where id = ${round!.id}`;
     check("Se marca la ronda como lista", !!rr!.ready_notified_at);
     const ready = await notes(org, `Ronda ${n} lista%`);
+    const lastOne = round!.stage === "top" && ms.length === 1;
     const sameSession = config.pace.sessions.some((x) => x.rounds.includes(n) && x.rounds.includes(n + 1));
-    check(`Aviso 'Ronda ${n} lista' al staff, ${sameSession ? "con salida automática" : "pidiendo avanzar desde el Panel (cambia de jornada)"}`,
+    if (!lastOne) check(`Aviso 'Ronda ${n} lista' al staff, ${sameSession ? "con salida automática" : "pidiendo avanzar desde el Panel (cambia de jornada)"}`,
       ready.length === 1 && (sameSession ? /sale sola/.test(ready[0]!.body) : /desde el Panel/.test(ready[0]!.body)), ready[0]?.body);
     roundSummaries.push({ ronda: n, etapa: round!.stage, mesas: lines });
     step(`Ronda ${n} (${round!.stage}, Bo${round!.best_of})`, lines);
@@ -410,10 +414,19 @@ it("simula Interprimates Multiversos completo", { timeout: 600_000 }, async () =
       const after = (await sql`select current_round, status from public.tournaments where id = ${tid}`)[0]!;
       check(`Sale sola la siguiente ronda tras 1 minuto`, after.current_round === n + 1 || after.status === "finished", { antes: before, despues: after, rep });
     } else {
+      const isFinal = round!.stage === "top" && ms.length === 1;
+      if (isFinal) {
+        check("Aviso de la final: el torneo se cierra solo", ready.length === 1 && /se cierra solo/.test(ready[0]!.body), ready[0]?.body);
+        await tick(sql, Date.now() + 30_000);
+        check("No se cierra antes del minuto de gracia", (await sql`select status from public.tournaments where id = ${tid}`)[0]!.status === "running");
+        const rep = await timed("Cierre automático tras la final", () => tick(sql, Date.now() + 61_000));
+        const fin = (await sql`select status from public.tournaments where id = ${tid}`)[0]!;
+        check("Tras la final el torneo se cierra solo, también por jornadas", fin.status === "finished", { fin, rep });
+        continue;
+      }
       await tick(sql, Date.now() + 120_000);
       const still = (await sql`select current_round from public.tournaments where id = ${tid}`)[0]!;
-      const isFinal = round!.stage === "top" && ms.filter((m) => m.b).length === 1;
-      check(isFinal ? "Tras la final no se cierra solo (por jornadas): lo cierra el staff" : "Entre jornadas no avanza solo", still.current_round === n, still.current_round);
+      check("Entre jornadas no avanza solo", still.current_round === n, still.current_round);
       if (n === 2) {
         const [d] = await sql`select user_id from public.registrations where tournament_id = ${tid} and status = 'checked_in' and user_id is not null order by created_at desc limit 1`;
         dropper = name(d!.user_id);

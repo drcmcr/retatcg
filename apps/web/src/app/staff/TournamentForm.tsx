@@ -2,7 +2,10 @@
 // Crear torneo por pasos (6) y editar en una sola página con secciones plegables.
 // Mismos datos y mismas reglas que antes: solo cambia cómo se piden.
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
-import { PR_RULES, estimateTournamentMinutes, estimateWindowDays, recommendedSwissRounds, recommendedTopCut } from "@reta/torneo";
+import {
+  PR_RULES, completeSessions, eliminationRounds, estimateTournamentMinutes, estimateWindowDays, groupStageRounds, groupsPlannedRounds,
+  recommendedSwissRounds, recommendedTopCut, validateSessions,
+} from "@reta/torneo";
 import { createTournament, updateTournament } from "@/actions/staff";
 import { useToast } from "@/components/client";
 import { Icon } from "@/components/Icon";
@@ -30,7 +33,22 @@ const FORMAT_TEXT: Record<string, string> = {
   swiss_topcut: "Todos juegan las rondas suizas contra rivales con puntos parecidos; los mejores pasan a eliminación directa.",
   swiss: "Todos juegan todas las rondas. Gana quien sume más puntos; los empates se rompen por la fuerza de los rivales.",
   single_elim: "Quien pierde, sale. Rápido, pero la mitad se va en la primera ronda.",
+  groups: "Los jugadores se reparten en grupos y juegan contra todos los de su grupo; los mejores de cada grupo pasan a play offs (eliminación directa).",
 };
+
+/** Rondas que tendrá el torneo según el formulario (eliminación y grupos se estiman con el cupo; al empezar se ajustan). */
+function plannedRounds(f: FormValue): number {
+  if (f.format === "swiss") return f.swiss_rounds;
+  if (f.format === "swiss_topcut") return f.swiss_rounds + eliminationRounds(f.top_cut);
+  if (f.format === "single_elim") return eliminationRounds(f.capacity);
+  return groupsPlannedRounds(f.capacity, f.group_count, f.group_advance);
+}
+
+/** Jornadas del formulario como las guarda el servidor, con las rondas finales completadas en la última jornada. */
+function sessionsOf(f: FormValue) {
+  const raw = f.sessions.map((s) => ({ startsAt: Date.parse(s.startsAt), rounds: s.rounds.split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0) }));
+  return completeSessions(raw, plannedRounds(f));
+}
 const PACE_TEXT: Record<string, string> = {
   en_vivo: "Todo el torneo en una sola sesión, con reloj por ronda.",
   jornadas: "Repartido en varios días: cada jornada se juega en vivo y abre su check-in 30 minutos antes.",
@@ -133,8 +151,8 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
   }, [creating, f, step]);
 
   const estimate = useMemo(() => {
-    const top = f.format === "swiss_topcut" ? f.top_cut : f.format === "single_elim" ? f.expected : 0;
-    const swiss = f.format === "single_elim" ? 0 : f.swiss_rounds;
+    const top = f.format === "swiss_topcut" ? f.top_cut : f.format === "single_elim" ? f.expected : f.format === "groups" ? Math.min(f.expected, f.group_count * f.group_advance) : 0;
+    const swiss = f.format === "single_elim" ? 0 : f.format === "groups" ? groupStageRounds(f.expected, f.group_count) : f.swiss_rounds;
     if (f.pace === "ventana") return `${estimateWindowDays({ swissRounds: swiss, topCut: top, windowHours: f.windowHours })} días`;
     const mins = estimateTournamentMinutes({ players: Math.max(2, f.expected), swissBestOf: f.swiss_best_of as 1 | 3, topCut: top, topCutBestOf: f.top_best_of as 1 | 3 });
     return `≈ ${(mins / 60).toFixed(1)} h`;
@@ -144,11 +162,15 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
     format: f.format, swiss_rounds: f.swiss_rounds, top_cut: f.format === "swiss_topcut" ? f.top_cut : 0, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of,
     deck_policy: f.deck_policy, restrictions: f.restrictions as Record<string, unknown>, pace: { kind: f.pace, windowHours: f.windowHours },
     round_minutes: f.round_minutes ? Number(f.round_minutes) : null, noshow_minutes: f.noshow_minutes, auto_advance: f.auto_advance,
+    group_count: f.group_count, group_advance: f.group_advance,
   });
+  const planned = plannedRounds(f);
+  const completed = f.pace === "jornadas" ? sessionsOf(f) : [];
+  const typed = Math.max(0, ...f.sessions.flatMap((s) => s.rounds.split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0)));
 
   function payload(): Record<string, unknown> {
     const pace = f.pace === "ventana" ? { kind: "ventana", windowHours: f.windowHours }
-      : f.pace === "jornadas" ? { kind: "jornadas", sessions: f.sessions.map((s) => ({ startsAt: new Date(s.startsAt).toISOString(), rounds: s.rounds.split(/[,\s]+/).map(Number).filter(Boolean) })) }
+      : f.pace === "jornadas" ? { kind: "jornadas", sessions: sessionsOf(f).map((s) => ({ startsAt: new Date(s.startsAt).toISOString(), rounds: s.rounds })) }
       : { kind: "en_vivo" };
     const startsAt = f.pace === "jornadas" && f.sessions[0] ? new Date(f.sessions[0].startsAt) : new Date(f.starts_at);
     const base: Record<string, unknown> = {
@@ -156,6 +178,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
       pace, starts_at: startsAt.toISOString(), checkin_minutes: f.checkin_minutes, capacity: f.capacity, min_rank: f.min_rank,
       prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, confirm_minutes: f.confirm_minutes, invite_only: f.invite_only,
       prize_hours: f.prize_hours, auto_advance: f.auto_advance, noshow_minutes: f.noshow_minutes,
+      ...(f.format === "groups" ? { group_count: f.group_count, group_advance: f.group_advance } : {}),
       prize_list: f.prize_list.filter((x) => x.detail.trim()).map(({ optionsText, ...x }) => {
         const choice = x.choice ?? "none";
         const options = choice === "lista" ? (optionsText ?? (x.options ?? []).join("\n")).split("\n").map((o) => o.trim()).filter(Boolean) : undefined;
@@ -169,7 +192,13 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
   /** Lo que falta en un paso; null si está completo. */
   function problem(i: number): string | null {
     if (i === 0 && f.name.trim().length < 3) return "Ponle nombre al torneo (3 letras o más).";
-    if (i === 1 && f.pace === "jornadas" && !f.sessions.some((s) => s.rounds.trim())) return "Indica qué rondas van en cada jornada.";
+    if (i === 1 && f.pace === "jornadas") {
+      if (!f.sessions.some((s) => s.rounds.trim())) return "Indica qué rondas van en cada jornada.";
+      if (f.sessions.some((s) => !s.startsAt)) return "Pon fecha y hora a cada jornada.";
+      const errs = validateSessions(sessionsOf(f), plannedRounds(f));
+      if (errs.length) return errs[0]!;
+    }
+    if (i === 1 && f.format === "groups" && f.capacity < f.group_count * 3) return `Con ${f.group_count} grupos el cupo debe ser de al menos ${f.group_count * 3} jugadores.`;
     if (i === 4) {
       if (f.prize_list.some((x) => !x.detail.trim())) return "Describe cada premio o quita los que estén vacíos.";
       const bad = f.prize_list.find((x) => x.choice === "lista" && (x.optionsText ?? (x.options ?? []).join("\n")).split("\n").filter((o) => o.trim()).length < 2);
@@ -254,11 +283,20 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
   const format = (
     <>
       <Card title="Tipo de torneo" locked={locked}>
-        <Choice label="Tipo de torneo" value={f.format} onChange={(v) => set("format", v)} disabled={locked}
-          options={[{ v: "swiss_topcut", l: "Suizo + top" }, { v: "swiss", l: "Solo suizo" }, { v: "single_elim", l: "Eliminación" }]} />
+        <Choice label="Tipo de torneo" value={f.format} onChange={(v) => set("format", v)} disabled={locked} cols={2}
+          options={[{ v: "swiss_topcut", l: "Suizo + top" }, { v: "swiss", l: "Solo suizo" }, { v: "single_elim", l: "Eliminación" }, { v: "groups", l: "Grupos + play offs" }]} />
         <span className="hint"><Icon name="info" size={15} />{FORMAT_TEXT[f.format]}</span>
       </Card>
-      {f.format !== "single_elim" && (
+      {f.format === "groups" && (
+        <Card title="Grupos y play offs" desc="Los grupos se arman al empezar, con quienes hicieron check-in, repartiendo por rango. Si no alcanzan 3 por grupo, se arman menos grupos.">
+          <Count id="gc" label="Grupos" min={2} max={8} value={f.group_count} onValue={(n) => set("group_count", n)} unit="grupos" />
+          <span className="lbl">Pasan a play offs</span>
+          <Choice label="Pasan a play offs por grupo" value={f.group_advance} onChange={(v) => set("group_advance", v)}
+            options={[1, 2, 3, 4].map((n) => ({ v: n, l: `${n} por grupo` }))} cols={2} />
+          <span className="hint"><Icon name="info" size={15} />Con {f.expected} jugadores: grupos de hasta {Math.ceil(f.expected / Math.max(1, f.group_count))}, {groupStageRounds(f.expected, f.group_count)} rondas de grupos y {eliminationRounds(Math.min(f.expected, f.group_count * f.group_advance))} de play offs ({Math.min(f.expected, f.group_count * f.group_advance)} jugadores).</span>
+        </Card>
+      )}
+      {f.format !== "single_elim" && f.format !== "groups" && (
         <Card title="Rondas suizas" desc={locked ? "Puedes ajustarlas a cuántos se inscriben; a los inscritos les avisamos del cambio." : "Cada jugador juega todas, gane o pierda. Se pueden ajustar mientras la inscripción esté abierta."}>
           <Count id="sr" label="Rondas suizas" min={1} max={12} value={f.swiss_rounds} onValue={(n) => set("swiss_rounds", n)} unit="rondas"
             hint={recRounds ? `Recomendado: ${recRounds}` : undefined} />
@@ -273,14 +311,14 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
       <Card title="Partidas por encuentro" desc="Al mejor de 3 es más justo, pero cada ronda dura casi el doble." locked={locked}>
         {f.format !== "single_elim" && (
           <>
-            <span className="lbl">{f.format === "swiss" ? "Rondas" : "Suizo"}</span>
+            <span className="lbl">{f.format === "swiss" ? "Rondas" : f.format === "groups" ? "Grupos" : "Suizo"}</span>
             <Choice label="Partidas en el suizo" value={f.swiss_best_of} onChange={(v) => set("swiss_best_of", v)} disabled={locked}
               options={[{ v: 1, l: "Una partida" }, { v: 3, l: "Al mejor de 3" }]} />
           </>
         )}
         {f.format !== "swiss" && (
           <>
-            <span className="lbl">{f.format === "single_elim" ? "Cada encuentro" : "Top"}</span>
+            <span className="lbl">{f.format === "single_elim" ? "Cada encuentro" : f.format === "groups" ? "Play offs" : "Top"}</span>
             <Choice label="Partidas en eliminación" value={f.top_best_of} onChange={(v) => set("top_best_of", v)} disabled={locked}
               options={[{ v: 1, l: "Una partida" }, { v: 3, l: "Al mejor de 3" }]} />
           </>
@@ -306,6 +344,11 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
               </div>
             ))}
             <button type="button" className="btn g sm" onClick={() => set("sessions", [...f.sessions, { startsAt: f.sessions.at(-1)?.startsAt ?? f.starts_at, rounds: "" }])}><Icon name="plus" size={18} />Agregar jornada</button>
+            <span className="hint"><Icon name="info" size={15} />
+              {typed > 0 && typed < planned && completed.length
+                ? `El torneo tiene ${planned} rondas${f.format === "single_elim" || f.format === "groups" ? " (con el cupo lleno)" : ""}. Las rondas ${typed + 1} a ${planned} (${f.format === "groups" ? "play offs" : f.format === "swiss_topcut" ? "top cut" : "finales"}) se juegan en la jornada ${completed.length}.`
+                : `El torneo tiene ${planned} rondas${f.format === "single_elim" || f.format === "groups" ? " (con el cupo lleno)" : ""}. Las que no pongas al final se juegan en la última jornada.`}
+            </span>
           </div>
         )}
       </Card>
@@ -319,7 +362,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
           options={[{ v: "libre", l: "Libre" }, { v: "por_ronda", l: "Por ronda" }, { v: "fijo", l: "Fijo" }]} />
         <span className="hint"><Icon name="info" size={15} />{DECK_TEXT[f.deck_policy]}</span>
       </Card>
-      <Card title="Mazos permitidos" desc="Con lista, cada jugador elige el suyo de ella al declarar; sin lista, escribe su arquetipo." locked={locked}>
+      <Card title="Mazos permitidos" desc="Con lista (2 o más), cada jugador elige su mazo con un botón: sin captura y sin revisión del staff, porque todos los de la lista están aprobados. Sin lista, sube captura y el staff la revisa." locked={locked}>
         <textarea className="inp" rows={6} disabled={locked} aria-label="Mazos permitidos, uno por línea" value={archText}
           placeholder={"Déjalo vacío para permitir cualquier mazo.\nEj.\nCharizard Entei\nSuicune Baxcalibur"}
           onChange={(e) => { setArchText(e.target.value); const list = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean); setR({ allowedArchetypes: list.length ? list : undefined }); }} />
@@ -515,7 +558,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
   // Editar: una sola página, cada sección plegable con su resumen.
   const summaries = [
     `${f.name} · ${CATEGORY[f.category]?.label} · ${dateText}`,
-    `${f.format === "single_elim" ? "Eliminación" : `Suizo ${f.swiss_rounds} rondas`}${f.format === "swiss_topcut" ? ` · Top ${f.top_cut}` : ""} · ${f.pace === "en_vivo" ? "En vivo" : f.pace === "jornadas" ? "Jornadas" : "Ventana"}`,
+    `${f.format === "single_elim" ? "Eliminación" : f.format === "groups" ? `${f.group_count} grupos · pasan ${f.group_advance}` : `Suizo ${f.swiss_rounds} rondas`}${f.format === "swiss_topcut" ? ` · Top ${f.top_cut}` : ""} · ${f.pace === "en_vivo" ? "En vivo" : f.pace === "jornadas" ? "Jornadas" : "Ventana"}`,
     `${f.deck_policy === "fijo" ? "Fijo" : f.deck_policy === "por_ronda" ? "Por ronda" : "Libre"}${(f.restrictions.allowedArchetypes ?? []).length ? ` · ${f.restrictions.allowedArchetypes!.length} mazos permitidos` : ""}`,
     live ? `Check-in ${f.checkin_minutes} min · Llegada ${f.noshow_minutes ? `${f.noshow_minutes} min` : "juez"} · Avance ${f.auto_advance ? "automático" : "manual"}` : "Confirmación del rival",
     `${f.capacity} lugares · ${f.invite_only ? "Con invitación" : "Abierto"} · ${f.prize_list.length} premios`,

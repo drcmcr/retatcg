@@ -10,8 +10,9 @@ export type T = {
   deck_policy: string; restrictions: Record<string, unknown>; capacity: number; starts_at: string; checkin_minutes: number;
   min_rank: number; confirm_minutes: number | null; round_minutes: number | null; prizes: string | null; prize_list: Prize[]; prize_hours: number; auto_advance: boolean; noshow_minutes: number | null; notes: string | null; invite_only: boolean; announcement: string | null; announcement_at: string | null;
   lot_seed: string; stage: string | null; current_round: number; organizer_id: string; season_id: number | null;
+  group_count: number; group_advance: number;
 };
-export type Reg = { id: string; user_id: string | null; guest_name: string | null; status: string; created_at: string; checked_in_at: string | null; username: string | null; rank_at_start: number | null };
+export type Reg = { id: string; user_id: string | null; guest_name: string | null; status: string; created_at: string; checked_in_at: string | null; username: string | null; rank_at_start: number | null; group_no?: number | null };
 export type Round = { id: string; number: number; stage: string; best_of: number; status: string; started_at: string; ends_at: string | null; paused_remaining: string | null; auto_hold?: boolean; paused_total?: string | null };
 export type Match = {
   id: string; round_id: string; table_no: number; a: string; b: string | null; status: string; games_a: number; games_b: number;
@@ -36,7 +37,7 @@ export async function loadRegs(tournamentId: string): Promise<Reg[]> {
   const supabase = await supabaseServer();
   const { data } = await supabase
     .from("registrations")
-    .select("id,user_id,guest_name,status,created_at,checked_in_at,rank_at_start,profile:profiles(username)")
+    .select("id,user_id,guest_name,status,created_at,checked_in_at,rank_at_start,group_no,profile:profiles(username)")
     .eq("tournament_id", tournamentId)
     .order("created_at");
   return ((data ?? []) as unknown as (Reg & { profile: { username: string } | null })[]).map((r) => ({ ...r, username: r.profile?.username ?? null }));

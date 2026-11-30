@@ -1,10 +1,11 @@
 import { notFound, redirect } from "next/navigation";
+import { Icon } from "@/components/Icon";
 import { TopBar } from "@/components/ui";
 import { requireMe } from "@/lib/auth";
-import { ARCH_RULE, allowedArchetypes, describeRestrictions } from "@/lib/restrictions";
+import { ARCH_RULE, allowedArchetypes, declaresByPick, describeRestrictions } from "@/lib/restrictions";
 import { loadTournamentByCode } from "@/lib/tournament";
 import { supabaseServer } from "@/lib/supabase/server";
-import { DeckForm } from "./DeckForm";
+import { DeckForm, DeckPick } from "./DeckForm";
 
 export const metadata = { title: "Declarar mazo" };
 
@@ -27,10 +28,15 @@ export default async function Mazo({ params }: { params: Promise<{ code: string 
     <main className="screen">
       <TopBar title="Declarar mazo" back={`/torneo/${t.code}`} />
       <span className="sm">{policy === "fijo" ? "Mazo fijo: el mismo para todo el torneo." : `Para la ronda ${round}: declara antes de que salga el emparejamiento.`} Solo lo ve el staff.</span>
+      {prev && prev.round === round && declaresByPick(t.restrictions) && (
+        <div className="banner ok n4" role="status"><Icon name="check" size={18} />Ya declaraste {prev.archetype}{policy === "fijo" ? "" : ` para la ronda ${round}`}. Si cambias de mazo, elige otro.</div>
+      )}
       {prev?.status === "infraction" && (
         <div className="banner err n4" role="alert">El staff marcó tu mazo anterior: {prev.note ?? "no cumple las reglas"}. Declara uno corregido.</div>
       )}
-      <DeckForm tournamentId={t.id} userId={me.id} round={round} rules={rules} list={list} initialArchetype={prev?.archetype ?? ""} code={t.code} />
+      {declaresByPick(t.restrictions)
+        ? <DeckPick tournamentId={t.id} round={round} list={list} rules={rules} initialArchetype={prev?.archetype ?? ""} code={t.code} fixed={policy === "fijo"} />
+        : <DeckForm tournamentId={t.id} userId={me.id} round={round} rules={rules} list={list} initialArchetype={prev?.archetype ?? ""} code={t.code} />}
     </main>
   );
 }

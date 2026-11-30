@@ -38,6 +38,14 @@ export function normalizeArchetype(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+/**
+ * Con lista cerrada de mazos, el jugador declara eligiendo uno de la lista (un botón):
+ * sin captura y aprobado de inmediato, porque todos los mazos de la lista ya están permitidos.
+ */
+export function declaresByPick(r: DeckRestrictions): boolean {
+  return (r.allowedArchetypes?.length ?? 0) >= 2;
+}
+
 /** ¿El mazo declarado está en la lista del torneo? Sin lista, cualquier mazo vale. */
 export function archetypeAllowed(r: DeckRestrictions, archetype: string): boolean {
   if (!r.allowedArchetypes?.length) return true;

@@ -52,7 +52,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
     const { data: d } = await supabase.from("deck_declarations").select("round,archetype,screenshot,status")
       .eq("registration_id", mine.id).order("round", { ascending: false }).limit(1).maybeSingle();
     if (d) {
-      const { data: u } = await supabase.storage.from("capturas").createSignedUrl(d.screenshot, 3600);
+      const { data: u } = d.screenshot ? await supabase.storage.from("capturas").createSignedUrl(d.screenshot, 3600) : { data: null };
       myDeck = { round: d.round, archetype: d.archetype, status: d.status, img: u?.signedUrl ?? null };
     }
   }
@@ -189,7 +189,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
                     ))}
                   </tbody>
                 </table>
-                <span className="lbl" style={{ fontSize: 16, marginTop: 8 }}>Tabla del suizo</span>
+                <span className="lbl" style={{ fontSize: 16, marginTop: 8 }}>{t.format === "groups" ? "Fase de grupos" : "Tabla del suizo"}</span>
               </>
             )}
             {t.status === "running" && curRound && curRound.status !== "closed" && (
@@ -198,20 +198,33 @@ export default async function Torneo({ params, searchParams }: { params: Promise
             <span className="xs">{t.status === "running" && curRound?.stage === "swiss" && curRound.status !== "closed"
               ? `Ronda ${curRound.number} en curso: incluye los resultados ya confirmados`
               : `Después de la ronda ${rounds.filter((r) => r.stage === "swiss" && r.status === "closed").length || t.current_round}`} · desempates OMW%, OOMW%, GW%</span>
-            <table className="tbl">
-              <thead><tr><th>#</th><th>Jugador</th><th className="r">Pts</th><th className="r">G-P-E</th><th className="r">OMW</th></tr></thead>
-              <tbody>
-                {rows.map((s) => (
-                  <tr key={s.playerId} className={mine?.id === s.playerId ? "me" : ""}>
-                    <td className="mono">{s.rank}</td>
-                    <td style={{ fontWeight: 700 }}>{regName(byId.get(s.playerId))}{s.dropped && <span className="xs"> · retirado</span>}</td>
-                    <td className="r mono">{s.matchPoints}</td>
-                    <td className="r mono nw">{s.wins}-{s.losses}-{s.draws}</td>
-                    <td className="r mono">{Math.round(s.omwp * 100)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {(() => {
+              const table = (list: typeof rows, advance = 0) => (
+                <table className="tbl">
+                  <thead><tr><th>#</th><th>Jugador</th><th className="r">Pts</th><th className="r">G-P-E</th><th className="r">OMW</th></tr></thead>
+                  <tbody>
+                    {list.map((s) => (
+                      <tr key={s.playerId} className={mine?.id === s.playerId ? "me" : ""}>
+                        <td className="mono">{s.rank}</td>
+                        <td style={{ fontWeight: 700 }}>{regName(byId.get(s.playerId))}{s.dropped && <span className="xs"> · retirado</span>}{advance > 0 && !s.dropped && s.rank <= advance && <span className="xs" style={{ color: "var(--lime)" }}> · zona de play offs</span>}</td>
+                        <td className="r mono">{s.matchPoints}</td>
+                        <td className="r mono nw">{s.wins}-{s.losses}-{s.draws}</td>
+                        <td className="r mono">{Math.round(s.omwp * 100)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              );
+              // Grupos: una tabla por grupo; pasan los primeros de cada una.
+              const groupNos = [...new Set(regs.map((r) => r.group_no).filter((g): g is number => g !== null && g !== undefined))].sort((a, b) => a - b);
+              if (t.format !== "groups" || !groupNos.length) return table(rows);
+              return groupNos.map((g) => (
+                <div key={g} className="col" style={{ gap: 6 }}>
+                  <span className="lbl">Grupo {String.fromCharCode(65 + g)}</span>
+                  {table(standings(t, regs.filter((r) => r.group_no === g), rounds, matches), t.group_advance)}
+                </div>
+              ));
+            })()}
           </>
         );
       })()}

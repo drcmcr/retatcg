@@ -97,3 +97,21 @@ describe("ritmo por jornadas", () => {
     expect(errs.join(" ")).toMatch(/ronda 4 está en más/);
   });
 });
+
+import { completeSessions } from "../src";
+describe("completar jornadas", () => {
+  const s = [{ startsAt: 1, rounds: [1, 2] }, { startsAt: 2, rounds: [3, 4] }];
+  it("las rondas del top cut que faltan van a la última jornada", () => {
+    const c = completeSessions(s, 7);
+    expect(c.map((x) => x.rounds)).toEqual([[1, 2], [3, 4, 5, 6, 7]]);
+    expect(validateSessions(c, 7)).toEqual([]);
+  });
+  it("no inventa rondas que faltan en medio: esas las marca la revisión", () => {
+    const c = completeSessions([{ startsAt: 1, rounds: [1] }, { startsAt: 2, rounds: [3] }], 4);
+    expect(c.map((x) => x.rounds)).toEqual([[1], [3, 4]]);
+    expect(validateSessions(c, 4)).toContain("La ronda 2 no está en ninguna jornada.");
+  });
+  it("si ya están todas, no cambia nada", () => {
+    expect(completeSessions(s, 4).map((x) => x.rounds)).toEqual([[1, 2], [3, 4]]);
+  });
+});

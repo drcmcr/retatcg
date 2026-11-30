@@ -43,4 +43,8 @@ describe("avance automático de ronda", () => {
     expect(autoAdvanceDue({ ...base, pace: "jornadas", nextInSameSession: false })).toBe(false);
     expect(autoAdvanceDue({ ...base, pace: "jornadas" })).toBe(true);
   });
+  it("después de la final el torneo se cierra solo, también por jornadas", () => {
+    expect(autoAdvanceDue({ ...base, pace: "jornadas", nextInSameSession: false, isFinal: true })).toBe(true);
+    expect(autoAdvanceDue({ ...base, pace: "jornadas", nextInSameSession: false, isFinal: true, held: true })).toBe(false);
+  });
 });
