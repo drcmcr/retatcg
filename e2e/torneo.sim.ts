@@ -184,6 +184,7 @@ test("torneo completo en vivo", async ({ browser }, info) => {
       await expect(org.getByText(USERS[champ].friend).first()).toBeVisible();
     });
     const p2 = await (await browser.newContext({ storageState: stateFile(second) })).newPage();
+    p2.on("dialog", (d) => void d.accept()); // "¿Eliges …? Ya no se puede cambiar."
     await screen("Mis premios (2.º lugar): elige de la lista desde la app", p2, async () => {
       await p2.goto("/premios");
       await p2.getByRole("radio", { name: "Opción B ★★" }).click();
