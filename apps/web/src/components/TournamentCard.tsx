@@ -29,7 +29,7 @@ export function TournamentCard({ t, locked, href }: { t: TCard; locked?: string;
         <span>{formatLabel(t)}</span>
         <span className="mono nw">{t.taken} / {t.capacity}</span>
       </div>
-      <div className="bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div>
+      <div className="bar" aria-hidden="true"><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
       {locked && <span className="xs row" style={{ gap: 6 }}><Icon name="lock" size={15} />{locked}</span>}
     </Link>
   );

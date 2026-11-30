@@ -70,7 +70,8 @@ export function Decode({ text, className, style, onceKey }: { text: string; clas
     return () => clearTimeout(id);
   }, [text, onceKey]);
   return (
-    <span className={className} style={style} aria-label={text}>
+    <span className={className} style={style}>
+      <span className="sr-only">{text}</span>
       <span aria-hidden="true">{shown}</span>
     </span>
   );
@@ -97,7 +98,7 @@ export function CountUp({ from, to, ms = 700, format = (n) => String(n), classNa
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [from, to, ms, onceKey]);
-  return <span className={className} style={style} aria-label={format(to)}><span aria-hidden="true">{format(v)}</span></span>;
+  return <span className={className} style={style}><span className="sr-only">{format(to)}</span><span aria-hidden="true">{format(v)}</span></span>;
 }
 
 /**
@@ -147,4 +148,35 @@ export function Reveal({ onceKey, className = "", style, children }: { onceKey: 
     setPlay(fresh && isHydrated() && currentTier() !== "off");
   }, [onceKey]);
   return <div className={`${className}${play ? " m-land" : ""}`} style={style}>{children}</div>;
+}
+
+/**
+ * Lista que se reacomoda con movimiento (FLIP): cuando llega un resultado en vivo y alguien sube o baja
+ * en la tabla, cada fila se desliza de su lugar viejo al nuevo en vez de saltar. Marca cada fila con data-flip.
+ * Solo transform; no corre en "off" ni la primera vez.
+ */
+export function FlipList({ children, className, style }: { children: React.ReactNode; className?: string; style?: CSSProperties }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const last = useRef<Map<string, number>>(new Map());
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const items = [...root.querySelectorAll<HTMLElement>("[data-flip]")];
+    // Posición relativa a la lista: si cambia algo arriba de la tabla no se mueve todo.
+    const top = root.getBoundingClientRect().top;
+    const now = new Map(items.map((el) => [el.dataset.flip!, el.getBoundingClientRect().top - top]));
+    const prev = last.current;
+    last.current = now;
+    if (!prev.size || currentTier() === "off") return;
+    const lite = currentTier() === "lite";
+    for (const el of items) {
+      const before = prev.get(el.dataset.flip!);
+      const after = now.get(el.dataset.flip!)!;
+      if (before === undefined || Math.abs(before - after) < 2) continue;
+      el.animate([{ transform: `translateY(${before - after}px)` }, { transform: "translateY(0)" }], {
+        duration: lite ? 220 : 420, easing: "cubic-bezier(.2,.8,.2,1)",
+      });
+    }
+  });
+  return <div ref={ref} className={className} style={style}>{children}</div>;
 }

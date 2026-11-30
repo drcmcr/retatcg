@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/client";
+import { FlipList } from "@/components/Motion";
 import { Icon } from "@/components/Icon";
 import { Identicon } from "@/components/Identicon";
 import { Empty, Status, TopBar } from "@/components/ui";
@@ -203,11 +204,11 @@ export default async function Torneo({ params, searchParams }: { params: Promise
               : `Después de la ronda ${rounds.filter((r) => r.stage === "swiss" && r.status === "closed").length || t.current_round}`} · desempates OMW%, OOMW%, GW%</span>
             {(() => {
               const table = (list: typeof rows, advance = 0) => (
-                <table className="tbl">
+                <FlipList><table className="tbl">
                   <thead><tr><th>#</th><th>Jugador</th><th className="r">Pts</th><th className="r">G-P-E</th><th className="r">OMW</th></tr></thead>
                   <tbody>
                     {list.map((s) => (
-                      <tr key={s.playerId} className={mine?.id === s.playerId ? "me" : ""}>
+                      <tr key={s.playerId} data-flip={s.playerId} className={mine?.id === s.playerId ? "me" : ""}>
                         <td className="mono">{s.rank}</td>
                         <td style={{ fontWeight: 700 }}>{regName(byId.get(s.playerId))}{s.dropped && <span className="xs"> · retirado</span>}{advance > 0 && !s.dropped && s.rank <= advance && <span className="xs" style={{ color: "var(--lime)" }}> · zona de play offs</span>}</td>
                         <td className="r mono">{s.matchPoints}</td>
@@ -216,7 +217,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></FlipList>
               );
               // Grupos: una tabla por grupo; pasan los primeros de cada una.
               const groupNos = [...new Set(regs.map((r) => r.group_no).filter((g): g is number => g !== null && g !== undefined))].sort((a, b) => a - b);

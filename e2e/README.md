@@ -1,11 +1,12 @@
 # Pruebas de navegador
 
-Cuatro flujos clave con Playwright, en un teléfono simulado (Pixel 7):
+Cinco flujos clave con Playwright, en un teléfono simulado (Pixel 7):
 
 1. `inscribirse.spec.ts`: abrir un torneo, aceptar las reglas e inscribirse.
 2. `mesa.spec.ts`: "Estoy en la mesa", reportar 1-0 y que el rival confirme.
 3. `staff.spec.ts`: el Panel muestra la mesa pendiente, se activa al confirmar y cierra el torneo.
 4. `crear.spec.ts`: crear un torneo en 6 pasos y publicarlo.
+5. `fluidez.spec.ts`: el laboratorio de animaciones con el procesador 6 veces más lento (teléfono barato): el 95 % de los cuadros a tiempo, solo tirones sueltos, y con "reducir movimiento" nada se anima.
 
 Corren **solo** contra el entorno de pruebas `reta-pruebas` (`dymzkzsayoqwxljzccpz`). Si la URL apunta a producción, se detienen antes de tocar nada.
 

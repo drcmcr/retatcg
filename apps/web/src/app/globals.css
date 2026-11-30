@@ -152,7 +152,8 @@ select.inp { appearance: none; }
 .prog i { background: #2A2A33; }
 .prog i.on { background: var(--lime); }
 .bar { height: 8px; background: #2A2A33; }
-.bar i { display: block; height: 100%; background: var(--cyan); }
+.bar i { display: block; height: 100%; background: var(--cyan); transform-origin: left; }
+.bar i:not([style*="width"]) { width: 100%; }
 .steps { display: grid; grid-auto-flow: column; gap: 6px; }
 .steps i { height: 6px; background: #2A2A33; }
 .steps i.on { background: var(--lime); }
@@ -400,6 +401,8 @@ a.li:hover, button.li:hover { background: #22222C; }
 :root:is([data-motion=full], [data-motion=lite]) .toast, :root:is([data-motion=full], [data-motion=lite]) .toast.fade-in { animation: m-drop var(--t-base) var(--ease-pop) both; }
 :root:is([data-motion=full], [data-motion=lite]) details[open] > :not(summary) { animation: m-rise var(--t-base) var(--ease-out) both; }
 :root:is([data-motion=full], [data-motion=lite]) .steps i, :root:is([data-motion=full], [data-motion=lite]) .prog i { transition: background-color var(--t-base) linear; }
+/* Barras de avance: crecen con escala (no con ancho) cuando llega un dato nuevo en vivo. */
+:root:is([data-motion=full], [data-motion=lite]) .bar i { transition: transform var(--t-show) var(--ease-out); }
 /* Entradas escalonadas: style="--i: n" en cada pieza. */
 :root:is([data-motion=full], [data-motion=lite]) .m-rise { animation: m-rise var(--t-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms); }
 

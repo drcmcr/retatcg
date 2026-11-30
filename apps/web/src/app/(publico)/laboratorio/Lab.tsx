@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { useToast } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { Medal } from "@/components/Medal";
-import { Burst, CountUp, Decode, Reveal } from "@/components/Motion";
+import { Burst, CountUp, Decode, FlipList, Reveal } from "@/components/Motion";
 import { Identicon } from "@/components/Identicon";
 import { fmtNum } from "@/lib/format";
 import { currentTier, readMotionPref, setTierNow, type MotionTier } from "@/lib/motion";
@@ -66,6 +66,8 @@ export function Lab() {
   const [k, setK] = useState<Record<string, number>>({});
   const [sheet, setSheet] = useState(false);
   const [resetMeter, setResetMeter] = useState(0);
+  const [table, setTable] = useState([["kairo_mx", 9], ["lunaverde", 9], ["tú", 6], ["zurdo.mx", 6], ["mictlan99", 3]] as [string, number][]);
+  const [done, setDone] = useState(3);
   const autoTier = useRef<string>("");
 
   useEffect(() => {
@@ -169,6 +171,30 @@ export function Lab() {
             <div key={l} className="row between m-rise sm" style={{ "--i": i + 1 } as CSSProperties}><span className="mono">{l}</span><b className="mono" style={{ color: "var(--ink)" }}>{v}</b></div>
           ))}
         </div>
+      </Demo>
+
+      <Demo title="La tabla se reacomoda" note="Cuando llega un resultado, quien sube o baja se desliza a su nuevo lugar. La barra de mesas listas crece sola.">
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn s sm" onClick={() => setTable((t) => {
+            const next = t.map(([n, p]) => [n, n === "tú" ? p + 3 : p] as [string, number]);
+            return next.sort((a, b) => b[1] - a[1]);
+          })}>Ganas una mesa</button>
+          <button className="btn s sm" onClick={() => setDone((d) => (d >= 8 ? 1 : d + 1))}>Otra mesa lista</button>
+        </div>
+        <div className="col" style={{ gap: 6 }}>
+          <span className="xs">{done} de 8 mesas listas</span>
+          <div className="bar" aria-hidden="true"><i style={{ transform: `scaleX(${done / 8})` }} /></div>
+        </div>
+        <FlipList>
+          <table className="tbl">
+            <thead><tr><th>#</th><th>Jugador</th><th className="r">Pts</th></tr></thead>
+            <tbody>
+              {table.map(([name, pts], i) => (
+                <tr key={name} data-flip={name} className={name === "tú" ? "me" : ""}><td className="mono">{i + 1}</td><td style={{ fontWeight: 700 }}>{name}</td><td className="r mono">{pts}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </FlipList>
       </Demo>
 
       <Demo title="Medalla nueva" note="Un brillo en pixeles cruza la medalla dos veces." onReplay={() => again("medalla")}>
