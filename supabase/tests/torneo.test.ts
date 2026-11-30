@@ -624,3 +624,40 @@ describe("correo de check-in", () => {
     expect(rows.map((r) => r.user_id)).toEqual([a]);
   });
 });
+
+describe("aviso de ronda lista", () => {
+  it("cuando confirma la última mesa, el staff recibe un aviso una sola vez por ronda", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Rondas", category: "casual", format: "swiss_topcut", swiss_rounds: 2, top_cut: 4,
+      swiss_best_of: 1, top_best_of: 3, capacity: 4, starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    for (let i = 0; i < 4; i++) {
+      const p = await newUser(`ronda${i}`);
+      await as(p, (tx) => tx`select public.register(${id})`);
+      await as(p, (tx) => tx`select public.checkin(${id})`);
+    }
+    await startTournament(sql, id, org);
+    const avisos = async () => (await sql`select title, body from public.notifications where user_id = ${org} and title like ${"%lista en Copa Rondas"} order by id`);
+
+    // Confirma una mesa: todavía falta otra, sin aviso.
+    const [m1] = await sql`select m.id, ra.user_id ua, rb.user_id ub from public.matches m join public.registrations ra on ra.id = m.a join public.registrations rb on rb.id = m.b where m.tournament_id = ${id} order by m.table_no limit 1`;
+    await as(m1!.ua, (tx) => tx`select public.report_result(${m1!.id}, 1, 0, 0)`);
+    await as(m1!.ub, (tx) => tx`select public.confirm_result(${m1!.id})`);
+    expect(await avisos()).toHaveLength(0);
+
+    await playRound(id, () => "a");
+    let a = await avisos();
+    expect(a.map((x) => x.title)).toEqual(["Ronda 1 lista en Copa Rondas"]);
+    expect(a[0]!.body).toContain("Empareja la ronda 2");
+    // El cron no lo repite.
+    expect((await sql`select public._round_ready_notices() as n`)[0]!.n).toBe(0);
+
+    await nextRound(sql, id, org);
+    await playRound(id, () => "a");
+    a = await avisos();
+    expect(a.map((x) => x.title)).toEqual(["Ronda 1 lista en Copa Rondas", "Ronda 2 lista en Copa Rondas"]);
+    expect(a[1]!.body).toContain("Empieza el top cut");
+  });
+});

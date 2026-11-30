@@ -91,7 +91,11 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
           <>
             <div className="row between sm"><span>Mesas que faltan</span><b style={{ color: "var(--ink)" }}>{left} de {total}</b></div>
             <div className="bar" aria-hidden="true"><i style={{ width: `${total ? ((total - left) / total) * 100 : 0}%` }} /></div>
-            <p className="sm">La siguiente ronda se empareja cuando terminen todas las mesas. Te avisamos y te llevamos directo a tu mesa nueva.</p>
+            <p className="sm">{t.pace.kind === "ventana"
+              ? "La siguiente ronda se empareja cuando terminen todas las mesas o venza el plazo. Te avisamos y te llevamos directo a tu mesa nueva."
+              : left === 0
+                ? "Todas las mesas terminaron. El organizador abre la siguiente ronda en un momento; te avisamos y te llevamos directo a tu mesa nueva."
+                : "Cuando terminen todas las mesas, el organizador abre la siguiente ronda. Te avisamos y te llevamos directo a tu mesa nueva."}</p>
           </>
         )}
         <Link href={`/torneo/${t.code}?pestana=tabla`} className="btn g">Ver la tabla</Link>
