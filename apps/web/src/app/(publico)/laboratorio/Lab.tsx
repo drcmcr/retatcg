@@ -43,7 +43,7 @@ function Meter({ reset }: { reset: number }) {
   );
 }
 
-function Demo({ title, note, children, onReplay }: { title: string; note: string; children: ReactNode; onReplay?: () => void }) {
+function Demo({ title, note, children, onReplay }: { title: string; note: string; children?: ReactNode; onReplay?: () => void }) {
   return (
     <section className="box n4 col" style={{ gap: 10 }}>
       <div className="row between">
@@ -58,7 +58,7 @@ function Demo({ title, note, children, onReplay }: { title: string; note: string
 
 const TIERS: [MotionTier | "auto", string][] = [["auto", "Automático"], ["full", "Completo"], ["lite", "Ligero"], ["off", "Sin movimiento"]];
 
-export function Lab() {
+export function Lab({ tab }: { tab: "abiertos" | "pasados" }) {
   const toast = useToast();
   const [tier, setTier] = useState<MotionTier | "auto">("auto");
   const [detected, setDetected] = useState<string>("");
@@ -215,7 +215,27 @@ export function Lab() {
         </nav>
       </Demo>
 
-      <Demo title="Cambio de pantalla" note="Al avanzar, la pantalla nueva entra con un fundido; con Volver, entra desde la izquierda. Funciona en Chrome y Safari recientes; en navegadores viejos cambia sin animación.">
+      <Demo title="Pestañas y tarjetas" note="Al cambiar de pestaña, el encabezado y las pestañas se quedan firmes y las tarjetas nuevas entran en cascada. Tócalas para desplegarlas.">
+        <div className="seg" role="tablist" aria-label="Pestañas de ejemplo">
+          <Link href="/laboratorio?pestana=abiertos" transitionTypes={["tab"]} scroll={false} aria-current={tab === "abiertos" ? "page" : undefined}>Abiertos</Link>
+          <Link href="/laboratorio?pestana=pasados" transitionTypes={["tab"]} scroll={false} aria-current={tab === "pasados" ? "page" : undefined}>Pasados</Link>
+        </div>
+        <div className="chips">
+          {["R1", "R2", "R3", "Final"].map((r, i) => <span key={r} className="chip o" aria-current={i === (tab === "pasados" ? 3 : 0) ? "page" : undefined}>{r}</span>)}
+        </div>
+        <div key={tab} className="list">
+            {(tab === "abiertos" ? ["Copa Primates", "Liga Norte", "Reta del jueves"] : ["Copa Otoño", "Interprimates 1"]).map((n) => (
+              <details key={n} className="box n4">
+                <summary style={{ cursor: "pointer", fontWeight: 700 }}>{n}</summary>
+                <p className="sm" style={{ marginTop: 8 }}>Suizo de 5 rondas al mejor de 3, top 4. Inscripción abierta hasta las 20:00.</p>
+              </details>
+            ))}
+        </div>
+      </Demo>
+
+      <Demo title="Jalar para recargar" note="Con la app instalada en tu pantalla de inicio: arriba de cualquier pantalla, jala hacia abajo hasta que la ficha se ponga verde y suelta. En el navegador se usa el gesto del navegador." />
+
+      <Demo title="Cambio de pantalla" note="La pantalla vieja se va rápido, la nueva llega con un fundido y sus tarjetas entran en cascada; el encabezado se queda firme. En navegadores viejos cambia sin animación.">
         <Link href="/laboratorio/pantalla" className="btn g">Ir a otra pantalla</Link>
       </Demo>
 

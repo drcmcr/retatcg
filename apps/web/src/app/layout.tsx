@@ -4,6 +4,7 @@ import { ToastProvider } from "@/components/client";
 import { ServiceWorker } from "@/components/Push";
 import { ErrorReporter } from "@/components/ErrorReporter";
 import { MotionTier } from "@/components/Motion";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { MOTION_BOOT } from "@/lib/motion";
 import "./globals.css";
 
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <ToastProvider>{children}</ToastProvider>
         <MotionTier />
+        <PullToRefresh />
         <ServiceWorker />
         <ErrorReporter />
       </body>

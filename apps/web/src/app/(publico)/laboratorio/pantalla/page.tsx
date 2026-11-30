@@ -10,7 +10,7 @@ export default function OtraPantalla() {
       <div className="chk n6" style={{ padding: 18 }}>
         <div className="panel n4 col" style={{ gap: 8 }}>
           <b className="t2">Llegaste con un fundido</b>
-          <span className="sm">Toca la flecha de arriba: la pantalla anterior entra desde la izquierda, como al regresar.</span>
+          <span className="sm">El encabezado se quedó en su lugar y esta tarjeta entró subiendo. Toca la flecha para regresar igual.</span>
         </div>
       </div>
     </main>

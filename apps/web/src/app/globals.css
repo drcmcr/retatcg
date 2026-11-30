@@ -141,6 +141,8 @@ select.inp { appearance: none; }
 .chip.on, .chip[aria-pressed=true], .chip[aria-current=page] { background: var(--lime); color: var(--bg); }
 .chip.c { box-shadow: inset 0 0 0 2px var(--cyan); background: transparent; color: var(--cyan); }
 .chip.o { box-shadow: inset 0 0 0 2px var(--line); background: transparent; }
+/* Seleccionado también en las variantes de contorno (antes quedaba texto oscuro sobre fondo transparente). */
+.chip:is(.o, .c):is(.on, [aria-pressed=true], [aria-current=page]) { background: var(--lime); color: var(--bg); box-shadow: none; }
 .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 3px 8px; white-space: nowrap; }
 .pill.v { background: var(--violet); color: var(--white); }
 .pill.l { background: var(--lime); color: var(--bg); }
@@ -399,7 +401,30 @@ a.li:hover, button.li:hover { background: #22222C; }
 :root:is([data-motion=full], [data-motion=lite]) .sheet, :root:is([data-motion=full], [data-motion=lite]) .sheet.fade-in { animation: m-sheet var(--t-slow) var(--ease-out) both; }
 :root:is([data-motion=full], [data-motion=lite]) .drawer { animation: m-fade var(--t-fast) linear both; }
 :root:is([data-motion=full], [data-motion=lite]) .toast, :root:is([data-motion=full], [data-motion=lite]) .toast.fade-in { animation: m-drop var(--t-base) var(--ease-pop) both; }
+/* Desplegables: el contenido aparece subiendo; en "full" además la tarjeta crece suave (navegadores que lo soportan). */
 :root:is([data-motion=full], [data-motion=lite]) details[open] > :not(summary) { animation: m-rise var(--t-base) var(--ease-out) both; }
+:root[data-motion=full] details { interpolate-size: allow-keywords; }
+:root[data-motion=full] details::details-content { block-size: 0; overflow: clip; transition: block-size var(--t-slow) var(--ease-out), content-visibility var(--t-slow) allow-discrete; }
+:root[data-motion=full] details[open]::details-content { block-size: auto; }
+/* Flecha de los desplegables simples (preguntas, registro de la mesa): gira al abrir. */
+details.box:not(.fmore, .fsec) > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+details.box:not(.fmore, .fsec) > summary::-webkit-details-marker { display: none; }
+details.box:not(.fmore, .fsec) > summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: 0 4px 4px 0; border-right: 2.5px solid var(--ink-2); border-bottom: 2.5px solid var(--ink-2); transform: rotate(45deg); }
+details.box:not(.fmore, .fsec)[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
+:root:is([data-motion=full], [data-motion=lite]) details.box > summary::after, :root:is([data-motion=full], [data-motion=lite]) .reg-chev { transition: transform var(--t-base) var(--ease-out); }
+
+/* Tarjetas al entrar a una pantalla: suben 12 px en cascada (40 ms entre una y otra, máximo 8 pasos).
+   Las que llegan después en vivo también entran; las que ya estaban no se repiten. Solo en "full". */
+@keyframes m-card { from { opacity: 0; translate: 0 12px; } }
+/* "backwards": al terminar no deja translate puesto (no cambia el contexto de lo que va fijo, como las hojas). */
+:root[data-motion=full] :is(.screen > :not(.tb, .seg, .stick-bottom, .list, .cascade, .m-land, .m-stamp, .m-rise, .fade-in), :is(.list, .cascade) > :not(.m-land, .m-stamp, .m-rise)) { animation: m-card var(--t-slow) var(--ease-out) backwards; }
+:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(2) { animation-delay: 40ms; }
+:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(3) { animation-delay: 80ms; }
+:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(4) { animation-delay: 120ms; }
+:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(5) { animation-delay: 160ms; }
+:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(6) { animation-delay: 200ms; }
+:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(7) { animation-delay: 240ms; }
+:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(n+8) { animation-delay: 280ms; }
 :root:is([data-motion=full], [data-motion=lite]) .steps i, :root:is([data-motion=full], [data-motion=lite]) .prog i { transition: background-color var(--t-base) linear; }
 /* Barras de avance: crecen con escala (no con ancho) cuando llega un dato nuevo en vivo. */
 :root:is([data-motion=full], [data-motion=lite]) .bar i { transition: transform var(--t-show) var(--ease-out); }
@@ -434,21 +459,35 @@ a.li:hover, button.li:hover { background: #22222C; }
 ::view-transition-group(barra), ::view-transition-group(aviso) { animation: none; z-index: 10; }
 ::view-transition-old(barra), ::view-transition-old(aviso) { display: none; }
 ::view-transition-new(barra), ::view-transition-new(aviso) { animation: none; }
-::view-transition-old(.vt-fade) { animation: var(--t-fast) var(--ease-in) both m-fade reverse; }
-::view-transition-new(.vt-fade) { animation: var(--t-slow) var(--ease-out) 60ms both m-rise; }
-::view-transition-old(.vt-back) { animation: var(--t-fast) var(--ease-in) both vt-right reverse; }
-::view-transition-new(.vt-back) { animation: var(--t-slow) var(--ease-out) 40ms both vt-left; }
-::view-transition-old(.vt-tab) { animation: 120ms linear both m-fade reverse; }
-::view-transition-new(.vt-tab) { animation: var(--t-fast) linear 40ms both m-fade; }
-@keyframes vt-right { from { opacity: 0; translate: 40px 0; } }
-@keyframes vt-left { from { opacity: 0; translate: -40px 0; } }
+/* Pantalla nueva: la vieja y la nueva forman un solo grupo (mismo nombre) y la foto vieja no se sale del área
+   de la nueva (overflow: clip). El movimiento lo ponen las tarjetas que entran en cascada (m-card). */
+::view-transition-group(*) { animation-duration: var(--t-base); animation-timing-function: var(--ease-out); }
+::view-transition-image-pair(*) { overflow: clip; }
+/* "Fundido de paso": la vieja se va rápido y la nueva llega casi sin traslape, para que no se vean dos pantallas encimadas. */
+::view-transition-old(.vt-fade), ::view-transition-old(.vt-back), ::view-transition-old(.vt-tab) { animation: 110ms var(--ease-in) both m-out; }
+::view-transition-new(.vt-fade), ::view-transition-new(.vt-back), ::view-transition-new(.vt-tab) { animation: 200ms var(--ease-out) 90ms both m-fade; }
+/* El encabezado de cada pantalla no se funde: cambia en su lugar, firme. */
+.screen > .tb { view-transition-name: encabezado; }
+::view-transition-group(encabezado) { animation: none; z-index: 5; }
+::view-transition-old(encabezado) { display: none; }
+::view-transition-new(encabezado) { animation: none; }
+@keyframes m-out { to { opacity: 0; } }
 /* Gama baja: solo fundido corto, sin desplazamientos. */
-:root[data-motion=lite]::view-transition-old(*) { animation: 100ms linear both m-fade reverse; }
-:root[data-motion=lite]::view-transition-new(*) { animation: 140ms linear both m-fade; }
+:root[data-motion=lite]::view-transition-old(*) { animation: 80ms linear both m-out; }
+:root[data-motion=lite]::view-transition-new(*) { animation: 130ms linear 60ms both m-fade; }
+:root[data-motion=lite]::view-transition-old(encabezado), :root[data-motion=lite]::view-transition-new(encabezado) { animation: none; }
 :root[data-motion=off]::view-transition-old(*), :root[data-motion=off]::view-transition-new(*), :root[data-motion=off]::view-transition-group(*) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation: none !important; }
 }
+/* Jalar para recargar (solo app instalada): una ficha que baja desde arriba; al soltar pasada la marca, recarga. */
+@media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }
+.ptr { position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; z-index: 70; width: 44px; height: 44px; display: grid; place-items: center; background: var(--surface); color: var(--ink-2); transform: translate(-50%, -56px); opacity: 0; pointer-events: none; }
+.ptr[data-ready="1"], .ptr.busy { background: var(--lime); color: var(--bg); }
+.ptr-ic { display: grid; place-items: center; }
+@keyframes ptr-spin { to { rotate: 360deg; } }
+:root:not([data-motion=off]) .ptr.busy .ptr-ic { animation: ptr-spin 640ms steps(8, jump-none) infinite; }
+
 /* Sin JavaScript no hay data-motion: nada se mueve salvo lo nativo. */
 
 /* Vista previa del torneo (staff) */
@@ -491,13 +530,12 @@ a.li:hover, button.li:hover { background: #22222C; }
 .reg > summary:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
 .reg .ttl { display: block; font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reg-st { gap: 4px 12px; margin-top: 3px; font-size: 13px; }
-.reg-chev { display: grid; place-items: center; width: 32px; height: 32px; color: var(--ink-2); transition: transform .15s; }
+.reg-chev { display: grid; place-items: center; width: 32px; height: 32px; color: var(--ink-2); }
 .reg[open] .reg-chev { transform: rotate(90deg); }
 .reg-body { gap: 12px; padding: 4px 14px 16px; border-top: 1px solid var(--line-soft); }
 .reg-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 10px 0 0; }
 .reg-dl dt { font: 400 15px/1.3 var(--f-px); text-transform: uppercase; color: var(--ink-2); }
 .reg-dl dd { margin: 0; text-align: right; }
-@media (prefers-reduced-motion: reduce) { .reg-chev { transition: none; } }
 
 /* Fila de torneo: desplegable con el botón Abrir siempre a la vista */
 .trow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; background: var(--surface); }

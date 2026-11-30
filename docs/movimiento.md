@@ -37,13 +37,16 @@ Cómo se mueve la app y por qué. Va con los tokens de color y tipografía del C
 
 ## Piezas
 
-- **Pantallas** (`ScreenTransition` en cada `template.tsx`, `<ViewTransition>` de React):
-  - Avanzar: fundido con subida de 8 px.
-  - Volver: entra desde la izquierda.
-  - Barra inferior: fundido corto.
-  - Pestañas del torneo: solo cambia el contenido.
-  - Los refrescos en vivo no animan. La barra inferior y los avisos se quedan quietos.
-- **Link de la app** (`components/Link.tsx`): marca cada navegación como "hacia adelante". Volver usa `nav-back`, la barra `nav-tab` y las pestañas `tab`.
+- **Pantallas** (`ScreenTransition` en cada `template.tsx`, `<ViewTransition name="pantalla">` de React):
+  - Fundido de paso: la pantalla vieja se va en 110 ms y la nueva llega en 200 ms casi sin traslape (no se ven dos pantallas encimadas).
+  - El encabezado (`.tb`), la barra inferior y los avisos no se funden: se quedan firmes.
+  - Las tarjetas de la pantalla nueva entran en cascada.
+  - Los refrescos en vivo no animan.
+- **Pestañas y filtros** (tipo `tab`): no hay transición de pantalla. El encabezado y las pestañas se quedan; las tarjetas nuevas entran en cascada (`.list`, `.cascade`).
+- **Tarjetas al entrar** (`m-card`, solo full): los hijos de `.screen`, `.list` y `.cascade` suben 12 px en cascada, 40 ms entre una y otra, máximo 8 pasos.
+- **Desplegables** (`details`): en full la tarjeta crece suave (`::details-content`, en navegadores que lo soportan) y el contenido aparece subiendo; la flecha gira.
+- **Jalar para recargar** (`PullToRefresh`): solo con la app instalada. Una ficha baja desde arriba, se pone lima al pasar la marca (70 px) y al soltar recarga la app completa.
+- **Link de la app** (`components/Link.tsx`): marca cada navegación como "hacia adelante". Volver usa `nav-back`, la barra `nav-tab` y las pestañas y filtros `tab` (con `scroll={false}`).
 - **Clases de entrada:**
   - `m-rise`: aparece subiendo (escalonable con `--i`).
   - `m-land`: una tarjeta aterriza.

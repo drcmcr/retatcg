@@ -28,14 +28,14 @@ export default async function Comunidad({ searchParams }: { searchParams: Promis
     <main className="screen">
       <div className="tb"><h1>Comunidad</h1></div>
       <nav className="seg" aria-label="Comunidad">
-        <Link href="/comunidad" aria-current={tab === "ranking" ? "page" : undefined}>Ranking</Link>
-        <Link href="/comunidad?pestana=buscar" aria-current={tab === "buscar" ? "page" : undefined}>Buscar</Link>
+        <Link href="/comunidad" transitionTypes={["tab"]} scroll={false} aria-current={tab === "ranking" ? "page" : undefined}>Ranking</Link>
+        <Link href="/comunidad?pestana=buscar" transitionTypes={["tab"]} scroll={false} aria-current={tab === "buscar" ? "page" : undefined}>Buscar</Link>
       </nav>
       {tab === "ranking" ? (
         <>
           <div className="chips">
-            <Link href="/comunidad" className="chip" aria-current={!sp.filtro ? "page" : undefined}>Todos</Link>
-            <Link href="/comunidad?filtro=seguidos" className="chip" aria-current={sp.filtro === "seguidos" ? "page" : undefined}>Seguidos</Link>
+            <Link href="/comunidad" className="chip" transitionTypes={["tab"]} scroll={false} aria-current={!sp.filtro ? "page" : undefined}>Todos</Link>
+            <Link href="/comunidad?filtro=seguidos" className="chip" transitionTypes={["tab"]} scroll={false} aria-current={sp.filtro === "seguidos" ? "page" : undefined}>Seguidos</Link>
           </div>
           <div className="list">
             {rows.map((r, i) => {

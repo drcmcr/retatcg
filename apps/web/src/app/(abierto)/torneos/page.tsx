@@ -57,11 +57,11 @@ function Header({ tab, cat }: { tab: string; cat: string | undefined }) {
         <Link href="/unirse" className="ib" aria-label="Unirse con código o QR"><Icon name="qr" /></Link>
       </div>
       <nav className="seg" aria-label="Pestañas de torneos">
-        {TABS.map(([k, l]) => <Link key={k} href={`/torneos?pestana=${k}`} aria-current={tab === k ? "page" : undefined}>{l}</Link>)}
+        {TABS.map(([k, l]) => <Link key={k} href={`/torneos?pestana=${k}`} transitionTypes={["tab"]} scroll={false} aria-current={tab === k ? "page" : undefined}>{l}</Link>)}
       </nav>
       {tab === "abiertos" && (
         <div className="chips">
-          {CATS.map(([k, l]) => <Link key={k} className="chip" href={`/torneos?pestana=abiertos${k ? `&cat=${k}` : ""}`} aria-current={(cat ?? "") === k ? "page" : undefined}>{l}</Link>)}
+          {CATS.map(([k, l]) => <Link key={k} className="chip" transitionTypes={["tab"]} scroll={false} href={`/torneos?pestana=abiertos${k ? `&cat=${k}` : ""}`} aria-current={(cat ?? "") === k ? "page" : undefined}>{l}</Link>)}
         </div>
       )}
     </>
