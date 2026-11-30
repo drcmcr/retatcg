@@ -1,7 +1,7 @@
 // Flujo 3: el Panel de staff muestra las mesas pendientes, se activa al confirmar y cierra el torneo.
 import { expect, test } from "@playwright/test";
 import { stateFile } from "./support/env";
-import { addGuest, checkin, cleanup, confirmResult, createTournament, register, reportResult, start, tableOf, uniq } from "./support/staging";
+import { checkin, cleanup, confirmResult, createTournament, register, reportResult, start, tableOf, uniq } from "./support/staging";
 
 let t: { id: string; code: string };
 let mesa: string;
@@ -9,7 +9,6 @@ let mesa: string;
 test.beforeAll(async () => {
   t = await createTournament({ name: `E2E Panel ${uniq()}`, startsInMinutes: 10 });
   for (const p of ["p1", "p2"] as const) { await register(p, t.id); await checkin(p, t.id); }
-  await addGuest(t.id, "Invitado Prueba"); // 3 jugadores: una mesa y un bye
   await start(t.id);
   mesa = await tableOf("p1", t.id);
 });
