@@ -13,6 +13,7 @@
     "test:db": "vitest run --config vitest.config.mts"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "postgres": "^3.4.5",
     "vitest": "^5.1.1"
   }

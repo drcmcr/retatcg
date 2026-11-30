@@ -1,0 +1,74 @@
+# Revisión automática de Reta.
+# - En cada push y pull request: motor del torneo, app web y pruebas de base de datos.
+# - Cuando Vercel termina una vista previa: pruebas de navegador contra esa vista previa y reta-pruebas.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  deployment_status:
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ github.event.deployment.id || '' }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Motor, app y base de datos
+    if: github.event_name != 'deployment_status'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "54329"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Motor del torneo y app
+        run: npm test
+      - name: Tipos
+        run: npm run typecheck
+      - name: Base de datos (migraciones, reglas y permisos)
+        run: npm run test:db
+
+  navegador:
+    name: Pruebas de navegador (vista previa)
+    if: >-
+      github.event_name == 'deployment_status' &&
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Preview'
+    runs-on: ubuntu-latest
+    env:
+      E2E_BASE_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+      E2E_SUPABASE_SECRET_KEY: ${{ secrets.E2E_SUPABASE_SECRET_KEY }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Flujos clave
+        run: npx playwright test -c e2e/playwright.config.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: reporte-navegador
+          path: playwright-report/
+          retention-days: 7

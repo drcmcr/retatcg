@@ -1,0 +1,31 @@
+// Flujo 4: crear un torneo por pasos y publicarlo.
+import { expect, test } from "@playwright/test";
+import { stateFile } from "./support/env";
+import { cleanup, uniq } from "./support/staging";
+
+let created: string | null = null;
+test.afterAll(async () => { if (created) await cleanup(created); });
+
+test.use({ storageState: stateFile("org") });
+
+test("crear torneo por pasos y publicarlo", async ({ page }) => {
+  const name = `E2E Crear ${uniq()}`;
+  await page.goto("/staff/crear");
+  await expect(page.getByText("Paso 1 de 6")).toBeVisible();
+
+  // Sin nombre no avanza: el paso lo dice.
+  await page.getByRole("button", { name: "Siguiente" }).click();
+  await expect(page.getByText("Ponle nombre al torneo")).toBeVisible();
+
+  await page.getByLabel("Nombre del torneo").fill(name);
+  for (let paso = 2; paso <= 5; paso++) {
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    await expect(page.getByText(`Paso ${paso} de 6`)).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Revisar" }).click();
+  await expect(page.getByText("Paso 6 de 6")).toBeVisible();
+  await page.getByRole("button", { name: "Publicar torneo" }).click();
+  await page.waitForURL(/\/staff\/torneo\/[0-9a-f-]{36}/);
+  created = page.url().match(/torneo\/([0-9a-f-]{36})/)![1]!;
+  await expect(page.getByText(name).first()).toBeVisible();
+});
