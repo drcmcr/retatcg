@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ToastProvider } from "@/components/client";
 import { ServiceWorker } from "@/components/Push";
+import { ErrorReporter } from "@/components/ErrorReporter";
 import "./globals.css";
 
 const bricolage = localFont({ src: "../fonts/bricolage.woff2", variable: "--font-bricolage", weight: "200 800", display: "swap" });
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <ToastProvider>{children}</ToastProvider>
         <ServiceWorker />
+        <ErrorReporter />
       </body>
     </html>
   );

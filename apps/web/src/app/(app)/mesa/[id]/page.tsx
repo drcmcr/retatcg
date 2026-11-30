@@ -159,12 +159,19 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         openCase={cases?.[0]?.id ?? null}
         readOnly={isStaff}
         confirmMinutes={t.confirm_minutes ?? (t.pace.kind === "ventana" ? 60 : 5)}
-        noShowAt={t.noshow_minutes && t.pace.kind !== "ventana" ? new Date(new Date(round.started_at).getTime() + t.noshow_minutes * 60_000).toISOString() : null}
+        noShowAt={t.noshow_minutes && t.pace.kind !== "ventana" ? new Date(new Date(round.started_at).getTime() + pausedMs(round.paused_total) + t.noshow_minutes * 60_000).toISOString() : null}
         roundActive={round.status === "active"}
       />
       <p className="xs" style={{ textAlign: "center" }}>{t.name} · {fmtDateTime(round.started_at)}</p>
     </main>
   );
+}
+
+/** Intervalo de Postgres ("00:05:00" o "1 day 00:05:00") a milisegundos. */
+function pausedMs(v: string | null | undefined): number {
+  if (!v) return 0;
+  const m = /(?:(\d+) days? )?(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(v);
+  return m ? ((Number(m[1] ?? 0) * 24 + Number(m[2])) * 3600 + Number(m[3]) * 60 + Number(m[4])) * 1000 : 0;
 }
 
 function Header({ title, ends, paused, window }: { title: string; ends?: string | null; paused?: string | null; window?: boolean }) {

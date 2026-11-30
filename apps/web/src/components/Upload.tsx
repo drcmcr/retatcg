@@ -93,8 +93,6 @@ export function CaptureUpload({ tournamentId, userId, onUploaded, label = "Subir
         try { sessionStorage.removeItem(pickKey(tournamentId)); } catch { /* nada */ }
         const f = input.files?.[0];
         if (!f) return;
-        // Rastro para diagnosticar: qué eligió y desde qué navegador.
-        void reportClientError("captura", `elegida · ${f.type || "sin tipo"} ${f.size}B · ${navigator.userAgent}`).catch(() => {});
         setBusy(true); setErr(null);
         try {
           const { blob, type } = await shrink(f);

@@ -152,7 +152,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
       : { kind: "en_vivo" };
     const startsAt = f.pace === "jornadas" && f.sessions[0] ? new Date(f.sessions[0].startsAt) : new Date(f.starts_at);
     const base: Record<string, unknown> = {
-      name: f.name, club: f.club, swiss_rounds: f.swiss_rounds, top_cut: f.top_cut, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of,
+      name: f.name, club: f.club, swiss_rounds: f.swiss_rounds, top_cut: f.top_cut,
       pace, starts_at: startsAt.toISOString(), checkin_minutes: f.checkin_minutes, capacity: f.capacity, min_rank: f.min_rank,
       prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, confirm_minutes: f.confirm_minutes, invite_only: f.invite_only,
       prize_hours: f.prize_hours, auto_advance: f.auto_advance, noshow_minutes: f.noshow_minutes,
@@ -162,7 +162,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
         return { place: x.place, kind: x.kind, detail: x.detail.trim(), ...(choice !== "none" ? { choice } : {}), ...(options ? { options } : {}) };
       }),
     };
-    if (!locked) Object.assign(base, { category: f.category, format: f.format, deck_policy: f.deck_policy, restrictions: f.restrictions });
+    if (!locked) Object.assign(base, { category: f.category, format: f.format, deck_policy: f.deck_policy, restrictions: f.restrictions, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of });
     return base;
   }
 
@@ -259,14 +259,14 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
         <span className="hint"><Icon name="info" size={15} />{FORMAT_TEXT[f.format]}</span>
       </Card>
       {f.format !== "single_elim" && (
-        <Card title="Rondas suizas" desc="Cada jugador juega todas, gane o pierda." locked={locked}>
+        <Card title="Rondas suizas" desc={locked ? "Puedes ajustarlas a cuántos se inscriben; a los inscritos les avisamos del cambio." : "Cada jugador juega todas, gane o pierda. Se pueden ajustar mientras la inscripción esté abierta."}>
           <Count id="sr" label="Rondas suizas" min={1} max={12} value={f.swiss_rounds} onValue={(n) => set("swiss_rounds", n)} unit="rondas"
-            hint={recRounds ? `Recomendado: ${recRounds}` : undefined} disabled={locked} />
+            hint={recRounds ? `Recomendado: ${recRounds}` : undefined} />
         </Card>
       )}
       {f.format === "swiss_topcut" && (
-        <Card title="Top cut" desc="Cuántos pasan a eliminación directa al terminar el suizo." locked={locked}>
-          <Choice label="Top cut" value={f.top_cut} onChange={(v) => set("top_cut", v)} disabled={locked}
+        <Card title="Top cut" desc="Cuántos pasan a eliminación directa al terminar el suizo. Se puede ajustar mientras la inscripción esté abierta.">
+          <Choice label="Top cut" value={f.top_cut} onChange={(v) => set("top_cut", v)}
             options={[2, 4, 8, 16].map((n) => ({ v: n, l: `Top ${n}` }))} />
         </Card>
       )}
@@ -520,7 +520,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
     live ? `Check-in ${f.checkin_minutes} min · Llegada ${f.noshow_minutes ? `${f.noshow_minutes} min` : "juez"} · Avance ${f.auto_advance ? "automático" : "manual"}` : "Confirmación del rival",
     `${f.capacity} lugares · ${f.invite_only ? "Con invitación" : "Abierto"} · ${f.prize_list.length} premios`,
   ];
-  const lockedSec = [false, !!locked, !!locked, false, false];
+  const lockedSec = [false, false, !!locked, false, false];
   return (
     <div className="tform">
       {STEPS.slice(0, 5).map((s, i) => (

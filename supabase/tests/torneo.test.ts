@@ -839,3 +839,54 @@ describe("flujo de ronda", () => {
     expect((await sql`select current_round from public.tournaments where id = ${id}`)[0]!.current_round).toBe(1);
   });
 });
+
+describe("ajustes de la auditoría", () => {
+  it("con inscripción abierta se ajustan rondas y top (avisando a inscritos), pero no partidas ni tipo", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Ajuste", category: "casual", format: "swiss_topcut", swiss_rounds: 4, top_cut: 4, swiss_best_of: 1, top_best_of: 3,
+      starts_at: new Date(Date.now() + 30 * 3_600_000).toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const p = await newUser("ajuste1");
+    await as(p, (tx) => tx`select public.register(${id})`);
+    await as(org, (tx) => tx`select public.update_tournament(${id}, ${sql.json({ swiss_rounds: 3, top_cut: 2 })})`);
+    expect((await sql`select swiss_rounds, top_cut from public.tournaments where id = ${id}`)[0]).toEqual({ swiss_rounds: 3, top_cut: 2 });
+    expect((await sql`select body from public.notifications where user_id = ${p} and title = 'Cambió el formato de Copa Ajuste'`)[0]!.body).toContain("3 rondas suizas y top 2");
+    await expect(as(org, (tx) => tx`select public.update_tournament(${id}, ${sql.json({ swiss_best_of: 3 })})`)).rejects.toThrow(/partidas/);
+    await expect(as(org, (tx) => tx`select public.update_tournament(${id}, ${sql.json({ format: "swiss" })})`)).rejects.toThrow(/tipo de torneo/);
+    // Cambiar solo la fecha no avisa de cambio de formato.
+    await as(org, (tx) => tx`select public.update_tournament(${id}, ${sql.json({ capacity: 20 })})`);
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${p} and title = 'Cambió el formato de Copa Ajuste'`)[0]!.n).toBe(1);
+  });
+
+  it("la pausa no cuenta para la victoria por ausencia", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Pausa", category: "casual", format: "swiss", swiss_rounds: 1, capacity: 2, noshow_minutes: 10,
+      starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    for (let i = 0; i < 2; i++) {
+      const u = await newUser(`pausa${i}`);
+      await as(u, (tx) => tx`select public.register(${id})`);
+      await as(u, (tx) => tx`select public.checkin(${id})`);
+    }
+    await startTournament(sql, id, org);
+    const [m] = await sql`select m.id, m.round_id, ra.user_id ua from public.matches m join public.registrations ra on ra.id = m.a where m.tournament_id = ${id}`;
+    await as(m!.ua, (tx) => tx`select public.table_checkin(${m!.id})`);
+    // Pausa y reanuda: queda registrado el tiempo en pausa.
+    await as(org, (tx) => tx`select public.staff_round_clock(${m!.round_id}, 'pausar')`);
+    await sql`update public.rounds set paused_at = now() - interval '5 minutes' where id = ${m!.round_id}`;
+    await as(org, (tx) => tx`select public.staff_round_clock(${m!.round_id}, 'reanudar')`);
+    const [r] = await sql`select extract(epoch from paused_total)::int s, paused_at from public.rounds where id = ${m!.round_id}`;
+    expect(r!.s).toBeGreaterThanOrEqual(299);
+    expect(r!.paused_at).toBeNull();
+    // 12 minutos desde el inicio con 5 en pausa: todavía no.
+    await sql`update public.rounds set started_at = now() - interval '12 minutes' where id = ${m!.round_id}`;
+    await expect(as(m!.ua, (tx) => tx`select public.claim_no_show(${m!.id})`)).rejects.toThrow(/Todavía no/);
+    await sql`update public.rounds set started_at = now() - interval '16 minutes' where id = ${m!.round_id}`;
+    await as(m!.ua, (tx) => tx`select public.claim_no_show(${m!.id})`);
+    expect((await sql`select confirmed_how from public.matches where id = ${m!.id}`)[0]!.confirmed_how).toBe("ausencia");
+  });
+});

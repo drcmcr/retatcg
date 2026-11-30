@@ -12,7 +12,7 @@ export type T = {
   lot_seed: string; stage: string | null; current_round: number; organizer_id: string; season_id: number | null;
 };
 export type Reg = { id: string; user_id: string | null; guest_name: string | null; status: string; created_at: string; checked_in_at: string | null; username: string | null; rank_at_start: number | null };
-export type Round = { id: string; number: number; stage: string; best_of: number; status: string; started_at: string; ends_at: string | null; paused_remaining: string | null; auto_hold?: boolean };
+export type Round = { id: string; number: number; stage: string; best_of: number; status: string; started_at: string; ends_at: string | null; paused_remaining: string | null; auto_hold?: boolean; paused_total?: string | null };
 export type Match = {
   id: string; round_id: string; table_no: number; a: string; b: string | null; status: string; games_a: number; games_b: number;
   game_draws: number; double_loss: boolean; winner: string | null; reported_by: string | null; reported_at: string | null;

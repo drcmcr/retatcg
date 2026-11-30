@@ -15,6 +15,10 @@ describe("ausencia en la mesa", () => {
     expect(canClaimNoShow({ ...base, matchOpen: false })).toBe(false);
     expect(canClaimNoShow({ ...base, noShowMinutes: null })).toBe(false);
   });
+  it("el tiempo en pausa no cuenta para llegar a la mesa", () => {
+    expect(canClaimNoShow({ ...base, now: 12 * MIN, pausedMs: 5 * MIN })).toBe(false);
+    expect(canClaimNoShow({ ...base, now: 15 * MIN, pausedMs: 5 * MIN })).toBe(true);
+  });
   it("avisa al ausente antes de que se pueda reclamar", () => {
     expect(Math.max(...TIMING.absentNudges)).toBeLessThan(TIMING.noShowClaim.min + 3);
     expect(TIMING.noShowClaim.default).toBeGreaterThan(Math.max(...TIMING.absentNudges));

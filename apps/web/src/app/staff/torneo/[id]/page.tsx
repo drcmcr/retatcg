@@ -179,7 +179,7 @@ export default async function Control({ params }: { params: Promise<{ id: string
                     : "Sale sola en menos de 1 minuto si no hay casos abiertos."}
                 </span>
               )}
-              <ActionButton action={nextRound} args={[t.id]} disabled={pending > 0} ok="Listo.">
+              <ActionButton action={nextRound} args={[t.id, round.number]} disabled={pending > 0} ok="Listo.">
                 {autoOn && !round.auto_hold && !pending ? "Ya: " : ""}{round.stage === "swiss" && round.number >= t.swiss_rounds ? (t.format === "swiss_topcut" ? "Empezar top cut" : "Terminar torneo") : current.filter((m) => m.b).length === 1 && round.stage === "top" ? "Terminar torneo" : `Emparejar ronda ${round.number + 1}`}
               </ActionButton>
               {autoOn && (

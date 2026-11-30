@@ -40,7 +40,15 @@ export async function deleteTournament(id: string): Promise<ActionResult> {
   return callRpc("delete_tournament", { p_id: id });
 }
 export async function startTournament(id: string) { return callCore("start", id); }
-export async function nextRound(id: string) { return callCore("next", id); }
+/** Emparejar la siguiente ronda. Si la ronda ya salió sola (avance automático) mientras el staff tocaba el botón, no es error. */
+export async function nextRound(id: string, expectedRound?: number) {
+  const r = await callCore("next", id);
+  if (r.ok || expectedRound === undefined) return r;
+  const supabase = await supabaseServer();
+  const { data: t } = await supabase.from("tournaments").select("current_round,status").eq("id", id).maybeSingle();
+  if (t && (t.current_round > expectedRound || t.status === "finished")) return { ok: true as const, data: { already: true } };
+  return r;
+}
 export async function setRoundHold(id: string, hold: boolean) { return callRpc("set_round_hold", { p_tournament: id, p_hold: hold }); }
 export async function setAnnouncement(id: string, text: string) { return callRpc("set_announcement", { p_tournament: id, p_text: text }); }
 export async function addStaff(id: string, username: string, role: "judge" | "organizer") { return callRpc("add_staff", { p_tournament: id, p_username: username, p_role: role }); }

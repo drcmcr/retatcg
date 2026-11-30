@@ -53,12 +53,14 @@ export interface NoShowSituation {
   meCheckedIn: boolean;
   rivalCheckedIn: boolean;
   matchOpen: boolean;
+  /** Tiempo que la ronda estuvo en pausa (ms): no cuenta para llegar a la mesa. */
+  pausedMs?: number;
 }
 
 /** ¿Puede quien sí llegó reclamar la victoria por ausencia? Solo si llegó, el rival no, y ya pasó el tiempo. */
 export function canClaimNoShow(s: NoShowSituation): boolean {
   if (s.noShowMinutes === null || !s.matchOpen || !s.meCheckedIn || s.rivalCheckedIn) return false;
-  return s.now >= s.roundStartedAt + s.noShowMinutes * 60_000;
+  return s.now >= s.roundStartedAt + (s.pausedMs ?? 0) + s.noShowMinutes * 60_000;
 }
 
 export interface AutoAdvanceSituation {

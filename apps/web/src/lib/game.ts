@@ -77,11 +77,11 @@ export function lockedOnPublish(t: LockFields): string[] {
   const restr = t.restrictions && Object.keys(t.restrictions).length > 0;
   return [
     `Categoría: ${CATEGORY[t.category]?.label ?? t.category}`,
-    `Formato: ${formatLabel(t)}`,
+    `Tipo de torneo y partidas: ${t.format === "single_elim" ? "eliminación directa" : t.format === "swiss" ? "solo suizo" : "suizo + top cut"} · ${t.format === "single_elim" ? `Bo${t.top_best_of}` : `Bo${t.swiss_best_of}${t.format === "swiss_topcut" ? ` y top Bo${t.top_best_of}` : ""}`}`,
     `Mazo: ${DECK_LABEL[t.deck_policy] ?? t.deck_policy}${restr ? " con restricciones" : ""}`,
   ];
 }
 
 export function publishConfirm(t: LockFields): string {
-  return `¿Publicar el torneo?\n\nDespués de publicarlo ya NO se pueden cambiar:\n• ${lockedOnPublish(t).join("\n• ")}\n\nLo demás (fecha, cupo, notas, premios) sí se puede editar mientras la inscripción esté abierta.`;
+  return `¿Publicar el torneo?\n\nDespués de publicarlo ya NO se pueden cambiar:\n• ${lockedOnPublish(t).join("\n• ")}\n\nLo demás (fecha, cupo, rondas suizas, top cut, notas, premios) sí se puede editar mientras la inscripción esté abierta.`;
 }
