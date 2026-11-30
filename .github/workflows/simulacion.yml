@@ -1,0 +1,38 @@
+# Simulación de un torneo completo en vivo contra una vista previa de Vercel y reta-pruebas.
+# Se lanza a mano: Actions → Simulación → Run workflow.
+name: Simulación
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: URL de la vista previa
+        required: true
+
+jobs:
+  torneo:
+    name: Torneo completo en vivo
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      E2E_BASE_URL: ${{ inputs.url }}
+      E2E_SUPABASE_SECRET_KEY: ${{ secrets.E2E_SUPABASE_SECRET_KEY }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Simular el torneo
+        run: npx playwright test -c e2e/simulacion.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reporte-simulacion
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

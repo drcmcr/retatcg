@@ -25,6 +25,15 @@ export const USERS = {
   p1: { email: "e2e-p1@retatcg.test", username: "e2e_p1", pocket: "E2E Uno", friend: "1000000000000002", organizer: false },
   p2: { email: "e2e-p2@retatcg.test", username: "e2e_p2", pocket: "E2E Dos", friend: "1000000000000003", organizer: false },
   p3: { email: "e2e-p3@retatcg.test", username: "e2e_p3", pocket: "E2E Tres", friend: "1000000000000004", organizer: false },
+  // Jugadores extra para la simulación de un torneo completo (torneo.sim.ts).
+  s1: { email: "e2e-s1@retatcg.test", username: "e2e_s1", pocket: "Sim Uno", friend: "1000000000000011", organizer: false },
+  s2: { email: "e2e-s2@retatcg.test", username: "e2e_s2", pocket: "Sim Dos", friend: "1000000000000012", organizer: false },
+  s3: { email: "e2e-s3@retatcg.test", username: "e2e_s3", pocket: "Sim Tres", friend: "1000000000000013", organizer: false },
+  s4: { email: "e2e-s4@retatcg.test", username: "e2e_s4", pocket: "Sim Cuatro", friend: "1000000000000014", organizer: false },
+  s5: { email: "e2e-s5@retatcg.test", username: "e2e_s5", pocket: "Sim Cinco", friend: "1000000000000015", organizer: false },
+  s6: { email: "e2e-s6@retatcg.test", username: "e2e_s6", pocket: "Sim Seis", friend: "1000000000000016", organizer: false },
+  s7: { email: "e2e-s7@retatcg.test", username: "e2e_s7", pocket: "Sim Siete", friend: "1000000000000017", organizer: false },
+  s8: { email: "e2e-s8@retatcg.test", username: "e2e_s8", pocket: "Sim Ocho", friend: "1000000000000018", organizer: false },
 } as const;
 
 export type Who = keyof typeof USERS;

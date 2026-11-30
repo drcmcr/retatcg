@@ -98,4 +98,23 @@ export async function cleanup(tournament: string) {
 }
 
 /** Sufijo corto solo con letras (el filtro de nombres rechaza series de números que parecen teléfonos). */
+/** ID de la cuenta de prueba. */
+export async function userId(who: Who): Promise<string> {
+  const { data } = await (await as(who)).auth.getUser();
+  return data.user!.id;
+}
+
+/** Llama una función de la base como el usuario (para la simulación). */
+export const call = rpc;
+
+/** Espera a que algo pase (sondeo cada 5 s). Devuelve los ms que tardó o lanza al agotar el tiempo. */
+export async function waitFor(what: string, cond: () => Promise<boolean>, timeoutMs: number): Promise<number> {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    if (await cond()) return Date.now() - t0;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  throw new Error(`No pasó a tiempo (${Math.round(timeoutMs / 1000)} s): ${what}`);
+}
+
 export const uniq = () => Array.from({ length: 5 }, () => "bcdfghjkmnqrstvwxz"[Math.floor(Math.random() * 18)]).join("");
