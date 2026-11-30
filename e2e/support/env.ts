@@ -7,7 +7,9 @@ export const SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? "https://dymzkzsayoq
 // La llave publicable es pública (va en el navegador); la secreta solo llega por variable de entorno.
 export const SUPABASE_KEY = process.env.E2E_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_NB2_47RMWcBF_q3csncu7g_zmgyXM8C";
 export const SECRET_KEY = process.env.E2E_SUPABASE_SECRET_KEY ?? "";
-export const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+// Vercel a veces manda la URL sin protocolo.
+const rawBase = process.env.E2E_BASE_URL || "http://localhost:3000";
+export const BASE_URL = /^https?:\/\//.test(rawBase) ? rawBase : `https://${rawBase}`;
 export const BYPASS = process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? "";
 
 export const AUTH_DIR = join(__dirname, "..", ".auth") + "/";

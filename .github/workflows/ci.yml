@@ -1,22 +1,29 @@
 # Revisión automática de Reta.
 # - En cada push y pull request: motor del torneo, app web y pruebas de base de datos.
-# - Cuando Vercel termina una vista previa: pruebas de navegador contra esa vista previa y reta-pruebas.
+# - Cuando Vercel termina una vista previa (o a mano con la URL): pruebas de navegador contra esa vista previa y reta-pruebas.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-  deployment_status:
+  # Vercel avisa a GitHub cuando termina una vista previa.
+  repository_dispatch:
+    types: [vercel.deployment.success]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: URL de la vista previa
+        required: true
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ github.event.deployment.id || '' }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ github.event.client_payload.git.sha || inputs.url || '' }}
   cancel-in-progress: true
 
 jobs:
   pruebas:
     name: Motor, app y base de datos
-    if: github.event_name != 'deployment_status'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -46,18 +53,17 @@ jobs:
   navegador:
     name: Pruebas de navegador (vista previa)
     if: >-
-      github.event_name == 'deployment_status' &&
-      github.event.deployment_status.state == 'success' &&
-      github.event.deployment.environment == 'Preview'
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'repository_dispatch' && github.event.client_payload.environment == 'preview')
     runs-on: ubuntu-latest
     env:
-      E2E_BASE_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+      E2E_BASE_URL: ${{ github.event.client_payload.url || inputs.url }}
       E2E_SUPABASE_SECRET_KEY: ${{ secrets.E2E_SUPABASE_SECRET_KEY }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.deployment.sha }}
+          ref: ${{ github.event.client_payload.git.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22

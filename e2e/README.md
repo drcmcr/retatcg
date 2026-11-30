@@ -11,7 +11,7 @@ Corren **solo** contra el entorno de pruebas `reta-pruebas` (`dymzkzsayoqwxljzcc
 
 ## Cómo corren
 
-GitHub Actions las lanza sola cuando Vercel termina una vista previa (las vistas previas ya usan `reta-pruebas`). Necesita dos secretos del repositorio:
+GitHub Actions las lanza sola cuando Vercel termina una vista previa (aviso `vercel.deployment.success`; las vistas previas ya usan `reta-pruebas`). También se pueden lanzar a mano desde Actions → CI → Run workflow, con la URL de la vista previa. Necesita dos secretos del repositorio:
 
 - `E2E_SUPABASE_SECRET_KEY`: llave secreta de `reta-pruebas` (Supabase → Project Settings → API Keys). Solo de pruebas, nunca la de producción.
 - `VERCEL_AUTOMATION_BYPASS_SECRET`: Vercel → proyecto → Settings → Deployment Protection → Protection Bypass for Automation.
