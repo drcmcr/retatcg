@@ -16,7 +16,7 @@ Next.js 16 (App Router) + TypeScript, Tailwind con tokens como variables CSS, Ra
 ## Reglas del producto que no se negocian
 - Sin chat libre: solo mensajes rápidos predefinidos y "Llamar juez" (protección de menores).
 - Sin datos de contacto externos visibles para otros jugadores.
-- Sin arte de cartas ni marcas de Pokémon en la UI; aviso de no afiliación.
+- Sin arte de cartas ni marcas de Pokémon en la UI; aviso de no afiliación. Excepción: imágenes que suben los usuarios (capturas de mazo, fotos de premios) en almacenamiento privado, visibles solo con sesión iniciada mediante enlaces temporales; nunca en tarjetas para compartir, OG ni vistas públicas.
 - Contraste mínimo 4.5:1 en texto y 3:1 en componentes; respetar "reducir movimiento".
 
 ## Tipografía y color

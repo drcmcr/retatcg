@@ -1,4 +1,5 @@
 import { PrizeList } from "@/components/Prizes";
+import { signPrizeImages } from "@/lib/prize-images";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/client";
@@ -34,6 +35,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
   const me = await getMe();
   const [regs, { rounds, matches }] = await Promise.all([loadRegs(t.id), loadRounds(t.id)]);
   const supabase = await supabaseServer();
+  const prizeUrls = await signPrizeImages(supabase, t.prize_list, !!me);
   const isStaff = me ? ((await supabase.rpc("is_staff", { t: t.id, uid: me.id })).data as boolean) : false;
   // Vista previa del staff: así lo ve un jugador que todavía no se inscribe.
   const preview = isStaff && sp.vista === "jugador";
@@ -117,7 +119,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
             </div>
           )}
           {t.notes && <p className="sm" style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>{t.notes}</p>}
-          <div style={{ marginTop: 10 }}><PrizeList list={t.prize_list ?? []} note={t.prizes} /></div>
+          <div style={{ marginTop: 10 }}><PrizeList list={t.prize_list ?? []} note={t.prizes} imageUrls={prizeUrls} signedIn={!!me} /></div>
         </div>
       )}
 

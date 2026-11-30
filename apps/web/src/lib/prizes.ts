@@ -1,5 +1,5 @@
 // Estado de una entrega de premio, igual para el ganador y para el staff.
-export type Award = {
+export type Award = { prize_idx: number;
   id: number; placement: number; kind: string; detail: string; choice_mode: "none" | "lista" | "libre"; options: string[]; choice: string | null;
   chosen_at: string | null; sent_at: string | null; delivered_at: string | null; received_at: string | null; problem_at: string | null;
   overdue_at: string | null; case_id: number | null; created_at: string;

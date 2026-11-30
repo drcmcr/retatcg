@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { requireStaffArea } from "@/lib/staff";
+import { signPrizeImages } from "@/lib/prize-images";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { T } from "@/lib/tournament";
 import { formFromTournament } from "@/lib/tournament-form";
@@ -21,7 +22,7 @@ export default async function Crear() {
   return (
     <>
       <h1 className="t1">Crear torneo</h1>
-      <TournamentForm superadmin={me.isSuperadmin} templates={templates} />
+      <TournamentForm superadmin={me.isSuperadmin} templates={templates} userId={me.id} imageUrls={await signPrizeImages(supabase, templates.flatMap((x) => x.value.prize_list), true)} />
     </>
   );
 }

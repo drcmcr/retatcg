@@ -1015,3 +1015,17 @@ describe("ajustes de Interprimates", () => {
     expect((await sql`select count(*)::int n from public.notifications where title like 'Ronda%' and body like '%Play offs:%'`)[0]!.n).toBeGreaterThan(0);
   });
 });
+
+describe("fotos de premios", () => {
+  it("acepta hasta 3 fotos con ruta válida y rechaza rutas raras", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id as string;
+    const u = "11111111-2222-3333-4444-555555555555";
+    const base = { name: "Copa Fotos", category: "casual", format: "swiss", swiss_rounds: 1, starts_at: new Date(Date.now() + 86_400_000).toISOString() };
+    const prize = (images: string[]) => [{ place: "1", kind: "carta", detail: "Una carta a elegir", choice: "lista", options: ["Uno", "Dos"], images }];
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({ ...base, prize_list: prize([`${u}/${u}.jpg`, `${u}/${u}.png`]) })}) as id`))[0]!.id;
+    const [t] = await sql`select prize_list from public.tournaments where id = ${id}`;
+    expect(t!.prize_list[0].images).toHaveLength(2);
+    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ ...base, prize_list: prize(["../otro/archivo.jpg"]) })})`)).rejects.toThrow(/foto de premio no es válida/);
+    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ ...base, prize_list: prize([1, 2, 3, 4].map(() => `${u}/${u}.jpg`)) })})`)).rejects.toThrow(/hasta 3 fotos/);
+  });
+});

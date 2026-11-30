@@ -9,6 +9,8 @@ import {
 import { createTournament, updateTournament } from "@/actions/staff";
 import { useToast } from "@/components/client";
 import { Icon } from "@/components/Icon";
+import { PrizePhotos } from "@/components/Prizes";
+import { ImageUpload } from "@/components/Upload";
 import { NumInput } from "@/components/NumInput";
 import { RulesList } from "@/components/Rules";
 import { CATEGORY, PRIZE_CHOICES, PRIZE_KIND, PRIZE_KINDS, PRIZE_PLACES, lockedOnPublish, type Prize } from "@/lib/game";
@@ -119,12 +121,15 @@ function Card({ title, desc, children, locked }: { title: string; desc?: string;
 
 const withValue = <V extends string | number>(opts: Opt<V>[], v: V, l: (v: V) => string): Opt<V>[] => (opts.some((o) => o.v === v) ? opts : [...opts, { v, l: l(v) }]);
 
-export function TournamentForm({ initial, id, locked, superadmin, templates = [] }: {
+export function TournamentForm({ initial, id, locked, superadmin, templates = [], userId, imageUrls = {} }: {
   initial?: FormValue; id?: string; locked?: boolean; superadmin?: boolean; templates?: { id: string; label: string; value: FormValue }[];
+  userId: string; imageUrls?: Record<string, string>;
 }) {
   const creating = !id;
   const [f, setF] = useState<FormValue>(initial ?? defaultForm());
   const [step, setStep] = useState(0);
+  // Vistas previas de fotos de premios: las ya guardadas (enlace firmado) y las recién subidas (blob local).
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>(imageUrls);
   const [archText, setArchText] = useState((f.restrictions.allowedArchetypes ?? []).join("\n"));
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -182,7 +187,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
       prize_list: f.prize_list.filter((x) => x.detail.trim()).map(({ optionsText, ...x }) => {
         const choice = x.choice ?? "none";
         const options = choice === "lista" ? (optionsText ?? (x.options ?? []).join("\n")).split("\n").map((o) => o.trim()).filter(Boolean) : undefined;
-        return { place: x.place, kind: x.kind, detail: x.detail.trim(), ...(choice !== "none" ? { choice } : {}), ...(options ? { options } : {}) };
+        return { place: x.place, kind: x.kind, detail: x.detail.trim(), ...(choice !== "none" ? { choice } : {}), ...(options ? { options } : {}), ...(x.images?.length ? { images: x.images } : {}) };
       }),
     };
     if (!locked) Object.assign(base, { category: f.category, format: f.format, deck_policy: f.deck_policy, restrictions: f.restrictions, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of });
@@ -463,6 +468,23 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
                   <textarea id={`po${i}`} className="inp" rows={4} value={p.optionsText ?? (p.options ?? []).join("\n")} onChange={(e) => upd({ optionsText: e.target.value })} placeholder={"Ej.\nCarta ★★ 1\nCarta ★★ 2"} /></div>
               )}
               {p.choice === "libre" && <span className="xs">El ganador escribe el nombre de la carta que quiere (sin datos de contacto). Asegúrate de poder entregar cualquiera.</span>}
+              <span className="flabel">Fotos (opcional, hasta 3)</span>
+              {!!p.images?.length && (
+                <div className="row wrap" style={{ gap: 8 }}>
+                  {p.images.map((path, k) => (
+                    <span key={path} className="col" style={{ gap: 4, alignItems: "center" }}>
+                      <PrizePhotos paths={[path]} urls={photoUrls} label={`premio ${i + 1}`} />
+                      {!photoUrls[path] && <span className="prize-ph empty" aria-hidden="true"><Icon name="img" size={20} /></span>}
+                      <button type="button" className="ib" aria-label={`Quitar foto ${k + 1} del premio ${i + 1}`} onClick={() => upd({ images: p.images!.filter((x) => x !== path) })}><Icon name="trash" size={18} /></button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {(p.images?.length ?? 0) < 3 && (
+                <ImageUpload bucket="premios" folder={userId} pickId={`premio-${i}`} label={p.images?.length ? "Agregar otra foto" : "Agregar foto"} small
+                  onUploaded={(path, preview) => { setPhotoUrls((m) => ({ ...m, [path]: preview })); upd({ images: [...(p.images ?? []), path] }); }} />
+              )}
+              <span className="xs">Por ejemplo, la captura de las cartas que se pueden elegir. Solo las ven jugadores con sesión iniciada.</span>
             </div>
           );
         })}

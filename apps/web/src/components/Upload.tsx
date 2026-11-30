@@ -63,16 +63,22 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 
 /** Sube una captura privada a <torneo>/<usuario>/… y devuelve su ruta. */
 export function CaptureUpload({ tournamentId, userId, onUploaded, label = "Subir captura" }: { tournamentId: string; userId: string; onUploaded: (path: string, preview: string) => void; label?: string }) {
+  return <ImageUpload bucket="capturas" folder={`${tournamentId}/${userId}`} pickId={tournamentId} onUploaded={onUploaded} label={label} />;
+}
+
+/** Sube una imagen reducida a <bucket>/<folder>/<uuid>.<ext> y devuelve su ruta. */
+export function ImageUpload({ bucket, folder, pickId, onUploaded, label, small }: { bucket: "capturas" | "premios"; folder: string; pickId: string; onUploaded: (path: string, preview: string) => void; label: string; small?: boolean }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const noun = bucket === "capturas" ? "la captura" : "la foto";
 
   // Android a veces cierra la página mientras la galería está abierta y al volver la recarga:
   // la imagen elegida se pierde sin ningún aviso. Si pasó, lo decimos y queda en los logs.
   useEffect(() => {
     try {
-      const at = Number(sessionStorage.getItem(pickKey(tournamentId)) ?? 0);
-      sessionStorage.removeItem(pickKey(tournamentId));
+      const at = Number(sessionStorage.getItem(pickKey(pickId)) ?? 0);
+      sessionStorage.removeItem(pickKey(pickId));
       if (at && Date.now() - at < 10 * 60_000) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- aviso único al volver de la galería
         setErr("Tu teléfono recargó la página mientras elegías la imagen y se perdió. Vuelve a intentarlo; si se repite, cierra otras apps abiertas o usa la computadora.");
@@ -80,36 +86,36 @@ export function CaptureUpload({ tournamentId, userId, onUploaded, label = "Subir
       }
     } catch { /* sin sessionStorage */ }
     const el = document.getElementById(id);
-    const cancel = () => { try { sessionStorage.removeItem(pickKey(tournamentId)); } catch { /* nada */ } };
+    const cancel = () => { try { sessionStorage.removeItem(pickKey(pickId)); } catch { /* nada */ } };
     el?.addEventListener("cancel", cancel);
     return () => el?.removeEventListener("cancel", cancel);
-  }, [tournamentId, id]);
+  }, [pickId, id]);
 
   return (
     <div className="col" style={{ gap: 6 }}>
       {/* Etiqueta nativa en vez de click() por código: más confiable en Android y navegadores dentro de apps. */}
       <input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/*" className="sr-only" disabled={busy} onChange={async (e) => {
         const input = e.currentTarget;
-        try { sessionStorage.removeItem(pickKey(tournamentId)); } catch { /* nada */ }
+        try { sessionStorage.removeItem(pickKey(pickId)); } catch { /* nada */ }
         const f = input.files?.[0];
         if (!f) return;
         setBusy(true); setErr(null);
         try {
           const { blob, type } = await shrink(f);
-          const path = `${tournamentId}/${userId}/${crypto.randomUUID()}.${EXT[type]}`;
-          const { error } = await supabaseBrowser().storage.from("capturas").upload(path, blob, { contentType: type, upsert: false });
-          if (error) throw new UploadError("No se pudo subir la captura. Revisa tu conexión e inténtalo de nuevo.", `storage: ${error.message}`);
+          const path = `${folder}/${crypto.randomUUID()}.${EXT[type]}`;
+          const { error } = await supabaseBrowser().storage.from(bucket).upload(path, blob, { contentType: type, upsert: false });
+          if (error) throw new UploadError(`No se pudo subir ${noun}. Revisa tu conexión e inténtalo de nuevo.`, `storage: ${error.message}`);
           onUploaded(path, URL.createObjectURL(blob));
         } catch (e) {
-          const msg = e instanceof UploadError ? e.userMsg : "No se pudo subir la captura. Inténtalo de nuevo.";
+          const msg = e instanceof UploadError ? e.userMsg : `No se pudo subir ${noun}. Inténtalo de nuevo.`;
           setErr(msg);
-          void reportClientError("captura", `${e instanceof Error ? e.message : String(e)} · ${f.type || "sin tipo"} ${f.size}B · ${navigator.userAgent}`).catch(() => {});
+          void reportClientError(bucket === "capturas" ? "captura" : "foto-premio", `${e instanceof Error ? e.message : String(e)} · ${f.type || "sin tipo"} ${f.size}B · ${navigator.userAgent}`).catch(() => {});
         } finally {
           setBusy(false);
           input.value = "";
         }
       }} />
-      <label htmlFor={id} onClick={() => { try { sessionStorage.setItem(pickKey(tournamentId), String(Date.now())); } catch { /* nada */ } }} className="btn g" aria-disabled={busy || undefined} style={busy ? { pointerEvents: "none", opacity: 0.6 } : undefined}>
+      <label htmlFor={id} onClick={() => { try { sessionStorage.setItem(pickKey(pickId), String(Date.now())); } catch { /* nada */ } }} className={`btn g${small ? " sm" : ""}`} aria-disabled={busy || undefined} style={busy ? { pointerEvents: "none", opacity: 0.6 } : undefined}>
         <Icon name="img" size={20} />{busy ? "Subiendo…" : label}
       </label>
       {err && <span className="hint err" role="alert"><Icon name="warn" size={15} />{err}</span>}

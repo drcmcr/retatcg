@@ -43,7 +43,8 @@ export const PACE_LABEL: Record<string, string> = { en_vivo: "En vivo", jornadas
 export const DECK_LABEL: Record<string, string> = { libre: "Libre", por_ronda: "Por ronda", fijo: "Fijo" };
 
 /** Premios: para qué lugar y de qué tipo. Reta solo los muestra; los entrega el organizador. */
-export type Prize = { place: string; kind: string; detail: string; choice?: "none" | "lista" | "libre"; options?: string[]; optionsText?: string };
+/** images: rutas en el almacenamiento privado "premios" (hasta 3). Solo se ven con sesión iniciada. */
+export type Prize = { place: string; kind: string; detail: string; choice?: "none" | "lista" | "libre"; options?: string[]; optionsText?: string; images?: string[] };
 export const PRIZE_CHOICES: [NonNullable<Prize["choice"]>, string][] = [
   ["none", "Premio fijo"], ["lista", "El ganador elige de una lista"], ["libre", "El ganador escribe cuál quiere"],
 ];
