@@ -189,8 +189,10 @@ test("torneo completo en vivo", async ({ browser }, info) => {
     p2.on("dialog", (d) => void d.accept()); // "¿Eliges …? Ya no se puede cambiar."
     await screen("Mis premios (2.º lugar): elige de la lista desde la app", p2, async () => {
       await p2.goto("/premios");
-      await p2.getByRole("radio", { name: opt("B") }).click();
-      await p2.getByRole("button", { name: "Elegir este premio" }).click();
+      // Solo la tarjeta de este torneo: la cuenta puede tener premios pendientes de corridas anteriores.
+      const card = p2.locator("section").filter({ has: p2.getByRole("radio", { name: opt("B") }) });
+      await card.getByRole("radio", { name: opt("B") }).click();
+      await card.getByRole("button", { name: "Elegir este premio" }).click();
       await expect(p2.getByRole("status").filter({ hasText: "Le avisamos al organizador" })).toBeVisible();
     });
     const { data: chosen } = await db.from("prize_awards").select("choice").eq("tournament_id", t.id).eq("choice_mode", "lista").single();
