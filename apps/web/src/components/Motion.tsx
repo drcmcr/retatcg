@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { currentTier, easeOut, firstTime, isHydrated, markHydrated, readMotionPref } from "@/lib/motion";
 
 /**
- * Mide unos segundos de cuadros al abrir la app. Si el teléfono no sostiene ~45 cuadros por segundo,
+ * Mide unos segundos de cuadros al abrir la app. Si el teléfono no sostiene ~25 cuadros por segundo,
  * baja a "lite" el resto de la sesión. Solo corre en "full" con la preferencia en automático.
  */
 export function MotionTier() {
@@ -30,7 +30,9 @@ export function MotionTier() {
             const median = deltas[deltas.length >> 1]!;
             // Página oculta o en segundo plano: no se decide nada.
             if (document.visibilityState !== "visible") return;
-            const tier = median > 22 ? "lite" : "full";
+            // Solo si de verdad se traba (menos de ~25 cuadros por segundo). Modo de bajo consumo o grabar la
+            // pantalla bajan a 30 y eso no es motivo para quitar las animaciones.
+            const tier = median > 40 ? "lite" : "full";
             sessionStorage.setItem("reta:motion-auto", tier);
             if (tier === "lite") document.documentElement.dataset.motion = "lite";
           };

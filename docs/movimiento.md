@@ -14,7 +14,7 @@ Cómo se mueve la app y por qué. Va con los tokens de color y tipografía del C
 | Nivel | Cuándo | Qué se ve |
 |---|---|---|
 | `full` | Equipos capaces | Todo: transiciones, microinteracciones, celebraciones, anillo animado. |
-| `lite` | 3 GB de memoria o menos, 2 núcleos o menos, ahorro de datos, o si la app mide menos de ~45 cuadros por segundo al abrir | Transiciones de pantalla solo con fundido de 100–140 ms; aparece y se abre más corto; sin ráfagas, sin brillo, sin animaciones infinitas. |
+| `lite` | 3 GB de memoria o menos (Android), ahorro de datos, o si la app mide menos de ~25 cuadros por segundo al abrir | Fundidos de pantalla más cortos; las tarjetas entran en cascada más rápida; sin ráfagas, sin brillo, sin animaciones infinitas. |
 | `off` | "Reducir movimiento" del sistema o de Ajustes | Cambios instantáneos. |
 
 - Un script en `<head>` pone el nivel antes de pintar (`MOTION_BOOT` en `lib/motion.ts`).
@@ -43,7 +43,7 @@ Cómo se mueve la app y por qué. Va con los tokens de color y tipografía del C
   - Las tarjetas de la pantalla nueva entran en cascada.
   - Los refrescos en vivo no animan.
 - **Pestañas y filtros** (tipo `tab`): no hay transición de pantalla. El encabezado y las pestañas se quedan; las tarjetas nuevas entran en cascada (`.list`, `.cascade`).
-- **Tarjetas al entrar** (`m-card`, solo full): los hijos de `.screen`, `.list` y `.cascade` suben 12 px en cascada, 40 ms entre una y otra, máximo 8 pasos.
+- **Tarjetas al entrar** (`m-card`, full y lite): los hijos de `.screen`, `.list`, `.cascade`, `.medals`, `.grid3` y `.grid4` suben 12 px en cascada, 40 ms entre una y otra (25 ms en lite), máximo 8 pasos. No se usa el número de núcleos para decidir el nivel: Safari en iPhone reporta pocos aunque el equipo sea potente.
 - **Desplegables** (`details`): en full la tarjeta crece suave (`::details-content`, en navegadores que lo soportan) y el contenido aparece subiendo; la flecha gira.
 - **Jalar para recargar** (`PullToRefresh`): solo con la app instalada. Una ficha baja desde arriba, se pone lima al pasar la marca (70 px) y al soltar recarga la app completa.
 - **Link de la app** (`components/Link.tsx`): marca cada navegación como "hacia adelante". Volver usa `nav-back`, la barra `nav-tab` y las pestañas y filtros `tab` (con `scroll={false}`).

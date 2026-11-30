@@ -403,9 +403,9 @@ a.li:hover, button.li:hover { background: #22222C; }
 :root:is([data-motion=full], [data-motion=lite]) .toast, :root:is([data-motion=full], [data-motion=lite]) .toast.fade-in { animation: m-drop var(--t-base) var(--ease-pop) both; }
 /* Desplegables: el contenido aparece subiendo; en "full" además la tarjeta crece suave (navegadores que lo soportan). */
 :root:is([data-motion=full], [data-motion=lite]) details[open] > :not(summary) { animation: m-rise var(--t-base) var(--ease-out) both; }
-:root[data-motion=full] details { interpolate-size: allow-keywords; }
-:root[data-motion=full] details::details-content { block-size: 0; overflow: clip; transition: block-size var(--t-slow) var(--ease-out), content-visibility var(--t-slow) allow-discrete; }
-:root[data-motion=full] details[open]::details-content { block-size: auto; }
+:root:is([data-motion=full], [data-motion=lite]) details { interpolate-size: allow-keywords; }
+:root:is([data-motion=full], [data-motion=lite]) details::details-content { block-size: 0; overflow: clip; transition: block-size var(--t-slow) var(--ease-out), content-visibility var(--t-slow) allow-discrete; }
+:root:is([data-motion=full], [data-motion=lite]) details[open]::details-content { block-size: auto; }
 /* Flecha de los desplegables simples (preguntas, registro de la mesa): gira al abrir. */
 details.box:not(.fmore, .fsec) > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 details.box:not(.fmore, .fsec) > summary::-webkit-details-marker { display: none; }
@@ -414,17 +414,23 @@ details.box:not(.fmore, .fsec)[open] > summary::after { transform: rotate(-135de
 :root:is([data-motion=full], [data-motion=lite]) details.box > summary::after, :root:is([data-motion=full], [data-motion=lite]) .reg-chev { transition: transform var(--t-base) var(--ease-out); }
 
 /* Tarjetas al entrar a una pantalla: suben 12 px en cascada (40 ms entre una y otra, máximo 8 pasos).
-   Las que llegan después en vivo también entran; las que ya estaban no se repiten. Solo en "full". */
+   Las que llegan después en vivo también entran; las que ya estaban no se repiten.
+   En gama baja también entran, más corto (solo opacidad y desplazamiento: no pesa). */
 @keyframes m-card { from { opacity: 0; translate: 0 12px; } }
 /* "backwards": al terminar no deja translate puesto (no cambia el contexto de lo que va fijo, como las hojas). */
-:root[data-motion=full] :is(.screen > :not(.tb, .seg, .stick-bottom, .list, .cascade, .m-land, .m-stamp, .m-rise, .fade-in), :is(.list, .cascade) > :not(.m-land, .m-stamp, .m-rise)) { animation: m-card var(--t-slow) var(--ease-out) backwards; }
-:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(2) { animation-delay: 40ms; }
-:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(3) { animation-delay: 80ms; }
-:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(4) { animation-delay: 120ms; }
-:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(5) { animation-delay: 160ms; }
-:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(6) { animation-delay: 200ms; }
-:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(7) { animation-delay: 240ms; }
-:root[data-motion=full] :is(.screen > *, .list > *, .cascade > *):nth-child(n+8) { animation-delay: 280ms; }
+:root:is([data-motion=full], [data-motion=lite]) :is(.screen > :not(.tb, .seg, .stick-bottom, .list, .cascade, .grid-cards, .medals, .grid3, .grid4, .m-land, .m-stamp, .m-rise, .fade-in), :is(.list, .cascade, .grid-cards, .medals, .grid3, .grid4) > :not(.m-land, .m-stamp, .m-rise)) { animation: m-card var(--t-slow) var(--ease-out) backwards; }
+:root:is([data-motion=full], [data-motion=lite]) { --step: 40ms; }
+:root[data-motion=lite] { --step: 25ms; }
+:root:is([data-motion=full], [data-motion=lite]) :is(.screen > *, .list > *, .cascade > *, .grid-cards > *, .medals > *, .grid3 > *, .grid4 > *):nth-child(2) { animation-delay: calc(var(--step) * 1); }
+:root:is([data-motion=full], [data-motion=lite]) :is(.screen > *, .list > *, .cascade > *, .grid-cards > *, .medals > *, .grid3 > *, .grid4 > *):nth-child(3) { animation-delay: calc(var(--step) * 2); }
+:root:is([data-motion=full], [data-motion=lite]) :is(.screen > *, .list > *, .cascade > *, .grid-cards > *, .medals > *, .grid3 > *, .grid4 > *):nth-child(4) { animation-delay: calc(var(--step) * 3); }
+:root:is([data-motion=full], [data-motion=lite]) :is(.screen > *, .list > *, .cascade > *, .grid-cards > *, .medals > *, .grid3 > *, .grid4 > *):nth-child(5) { animation-delay: calc(var(--step) * 4); }
+:root:is([data-motion=full], [data-motion=lite]) :is(.screen > *, .list > *, .cascade > *, .grid-cards > *, .medals > *, .grid3 > *, .grid4 > *):nth-child(6) { animation-delay: calc(var(--step) * 5); }
+:root:is([data-motion=full], [data-motion=lite]) :is(.screen > *, .list > *, .cascade > *, .grid-cards > *, .medals > *, .grid3 > *, .grid4 > *):nth-child(7) { animation-delay: calc(var(--step) * 6); }
+:root:is([data-motion=full], [data-motion=lite]) :is(.screen > *, .list > *, .cascade > *, .grid-cards > *, .medals > *, .grid3 > *, .grid4 > *):nth-child(n+8) { animation-delay: calc(var(--step) * 7); }
+/* Tarjetas que se tocan (enlaces): se hunden un poco. */
+:root:is([data-motion=full], [data-motion=lite]) :is(a.box, a.panel, a.li) { transition: scale var(--t-press) var(--ease-out); }
+:root:is([data-motion=full], [data-motion=lite]) :is(a.box, a.panel):active { scale: .98; }
 :root:is([data-motion=full], [data-motion=lite]) .steps i, :root:is([data-motion=full], [data-motion=lite]) .prog i { transition: background-color var(--t-base) linear; }
 /* Barras de avance: crecen con escala (no con ancho) cuando llega un dato nuevo en vivo. */
 :root:is([data-motion=full], [data-motion=lite]) .bar i { transition: transform var(--t-show) var(--ease-out); }

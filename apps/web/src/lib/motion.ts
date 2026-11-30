@@ -13,10 +13,11 @@ export type MotionPref = "auto" | MotionTier;
 
 /**
  * Script que corre en <head> antes de pintar. Mismo cálculo que tierFor(), en una sola línea.
- * Gama baja: memoria de 3 GB o menos, 2 núcleos o menos, o ahorro de datos. Una medición en vivo
- * (MotionTier) puede bajar a "lite" si el teléfono no sostiene los cuadros.
+ * Gama baja: memoria de 3 GB o menos (dato que dan los teléfonos Android) o ahorro de datos. No se usa el número
+ * de núcleos: Safari en iPhone reporta pocos aunque el equipo sea potente. Una medición en vivo (MotionTier)
+ * puede bajar a "lite" si el teléfono de verdad no sostiene los cuadros.
  */
-export const MOTION_BOOT = `(function(){try{var d=document.documentElement,n=navigator,p=localStorage.getItem("${MOTION_KEY}")||"auto",r=matchMedia("(prefers-reduced-motion: reduce)").matches,m=n.deviceMemory,c=n.hardwareConcurrency||4,s=n.connection&&n.connection.saveData,a=sessionStorage.getItem("reta:motion-auto");d.dataset.motion=p!=="auto"?p:r?"off":(m&&m<=3)||c<=2||s||a==="lite"?"lite":"full"}catch(e){document.documentElement.dataset.motion="lite"}})()`;
+export const MOTION_BOOT = `(function(){try{var d=document.documentElement,n=navigator,p=localStorage.getItem("${MOTION_KEY}")||"auto",r=matchMedia("(prefers-reduced-motion: reduce)").matches,m=n.deviceMemory,s=n.connection&&n.connection.saveData,a=sessionStorage.getItem("reta:motion-auto");d.dataset.motion=p!=="auto"?p:r?"off":(m&&m<=3)||s||a==="lite"?"lite":"full"}catch(e){document.documentElement.dataset.motion="lite"}})()`;
 
 /** Cambia el nivel solo en esta pantalla (laboratorio); no guarda nada. */
 export function setTierNow(t: string) { document.documentElement.dataset.motion = t; }
@@ -36,7 +37,7 @@ export function applyMotionPref(pref: MotionPref) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let auto: string | null = null;
   try { auto = sessionStorage.getItem("reta:motion-auto"); } catch { /* nada */ }
-  const low = (n.deviceMemory && n.deviceMemory <= 3) || (n.hardwareConcurrency || 4) <= 2 || n.connection?.saveData || auto === "lite";
+  const low = (n.deviceMemory && n.deviceMemory <= 3) || n.connection?.saveData || auto === "lite";
   d.dataset.motion = reduce ? "off" : low ? "lite" : "full";
 }
 
