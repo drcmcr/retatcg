@@ -8,7 +8,7 @@ export const BADGES = ["pionero", "reclutador1", "reclutador3", "reclutador5"] a
 export type BadgeCode = (typeof BADGES)[number];
 
 export const BADGE_INFO: Record<BadgeCode, { name: string; how: string }> = {
-  pionero: { name: "Pionero", how: "Terminar un torneo en Reta antes del 1 de enero de 2027" },
+  pionero: { name: "Pionero", how: "Terminó Reta Zero, el primer torneo de Reta. Ya no se puede ganar" },
   reclutador1: { name: "Reclutador I", how: "1 amigo que invitaste terminó su primer torneo" },
   reclutador3: { name: "Reclutador II", how: "3 amigos que invitaste terminaron su primer torneo" },
   reclutador5: { name: "Reclutador III", how: "5 amigos que invitaste terminaron su primer torneo" },
@@ -21,8 +21,8 @@ export const RECRUITER_TIERS: readonly (readonly [number, BadgeCode])[] = [
   [5, "reclutador5"],
 ];
 
-/** Pionero: el torneo debe terminar antes de esta fecha (medianoche del 1 de enero de 2027 en Ciudad de México). */
-export const PIONEER_DEADLINE = new Date("2027-01-01T06:00:00Z");
+/** Insignias cerradas: solo las tiene quien ya las ganó; no se muestran como pendientes. */
+export const CLOSED_BADGES: readonly BadgeCode[] = ["pionero"];
 
 /** Amigos activos necesarios para inscribirse antes que los demás en torneos con inscripción prioritaria. */
 export const PRIORITY_MIN_ACTIVE = 2;
@@ -63,9 +63,19 @@ export function nextRecruiterTier(active: number): { badge: BadgeCode; need: num
   return next ? { badge: next[1], need: next[0], missing: next[0] - active } : null;
 }
 
-/** ¿Gana Pionero al terminar un torneo en ese momento? */
-export function earnsPioneer(finishedAt: Date): boolean {
-  return finishedAt.getTime() < PIONEER_DEADLINE.getTime();
+/**
+ * Insignia exclusiva de un torneo: la gana quien lo termina. El número de edición sale del lugar final
+ * entre quienes terminaron (el campeón tiene la Nº 1) y el total es cuántos la ganaron.
+ */
+export function eventEditions<T extends { placement: number }>(finishers: readonly T[]): (T & { edition: number; total: number })[] {
+  const sorted = [...finishers].sort((a, b) => a.placement - b.placement);
+  return sorted.map((f, i) => ({ ...f, edition: i + 1, total: sorted.length }));
+}
+
+/** "Nº 001 de 014": tres cifras para que se vea como edición numerada. */
+export function editionLabel(edition: number, total: number): string {
+  const pad = (n: number) => String(n).padStart(3, "0");
+  return `Nº ${pad(edition)} de ${pad(total)}`;
 }
 
 /** ¿Puede inscribirse durante la inscripción prioritaria? */

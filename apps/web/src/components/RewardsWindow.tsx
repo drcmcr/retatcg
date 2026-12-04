@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BADGE_INFO, type BadgeCode } from "@reta/torneo";
 import { markRewardsSeen } from "@/actions/rewards";
 import { Badge } from "@/components/Badge";
+import { EventTicket, type EventBadge } from "@/components/EventTicket";
 import { Icon } from "@/components/Icon";
 import { Medal } from "@/components/Medal";
 import { Burst } from "@/components/Motion";
@@ -16,6 +17,7 @@ export type Rewards = {
     wins: number; losses: number; draws: number; new_medals: string[]; prize: boolean;
   } | null;
   badges: { badge: BadgeCode; tournament_id: string | null }[];
+  events?: (EventBadge & { tournament_id: string })[];
 };
 
 export function RewardsWindow({ data }: { data: Rewards }) {
@@ -46,8 +48,9 @@ export function RewardsWindow({ data }: { data: Rewards }) {
   if (hidden) return null;
 
   const medals = (r?.new_medals ?? []) as MedalCode[];
-  const title = r ? (r.placement === 1 ? "¡Campeón!" : "¡Torneo terminado!") : data.badges.length > 1 ? "¡Insignias nuevas!" : "¡Insignia nueva!";
-  const nothingNew = !medals.length && !data.badges.length && !r?.prize;
+  const events = data.events ?? [];
+  const title = r ? (r.placement === 1 ? "¡Campeón!" : "¡Torneo terminado!") : events.length ? "¡Insignia exclusiva!" : data.badges.length > 1 ? "¡Insignias nuevas!" : "¡Insignia nueva!";
+  const nothingNew = !medals.length && !data.badges.length && !events.length && !r?.prize;
 
   return (
     <div className="sheet-back mid" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
@@ -69,7 +72,13 @@ export function RewardsWindow({ data }: { data: Rewards }) {
             <b className={`mono ${r.pr_delta > 0 ? "lime" : ""}`} style={{ fontSize: 18 }}>{r.pr_delta >= 0 ? "+" : ""}{r.pr_delta} PR</b>
           </span>
         )}
-        {!nothingNew && (
+        {events.map((e) => (
+          <div key={e.tournament_id} className="col m-rise" style={{ gap: 4, "--i": 2 } as React.CSSProperties}>
+            <span className="xs" style={{ textAlign: "center", color: "var(--lime)" }}>Insignia exclusiva · solo la tienen quienes terminaron</span>
+            <EventTicket b={e} />
+          </div>
+        ))}
+        {!nothingNew && (medals.length > 0 || data.badges.length > 0 || r?.prize) && (
           <ul className="plain col" style={{ gap: 8 }} aria-label="Lo que ganaste">
             {medals.map((m, i) => (
               <li key={m} className="box card n4 row m-rise rw-item" style={{ "--i": i + 2 } as React.CSSProperties}>
@@ -95,7 +104,7 @@ export function RewardsWindow({ data }: { data: Rewards }) {
         <div className="col" style={{ gap: 8 }}>
           {r?.prize && <button className="btn p" disabled={pending} onClick={() => close("/premios")}><Icon name="gift" size={20} />Elegir mi premio</button>}
           {r && <button className={r.prize ? "btn s" : "btn p"} disabled={pending} onClick={() => close(`/resultado/${r.tournament_id}`)}>Ver mi resultado</button>}
-          {!r && <button className="btn p" disabled={pending} onClick={() => close("/invitar")}>Ver mis insignias</button>}
+          {!r && <button className="btn p" disabled={pending} onClick={() => close(events.length ? "/perfil" : "/invitar")}>Ver mis insignias</button>}
         </div>
       </div>
     </div>

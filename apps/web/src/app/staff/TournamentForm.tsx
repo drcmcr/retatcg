@@ -9,6 +9,7 @@ import {
 import { createTournament, updateTournament } from "@/actions/staff";
 import { useToast } from "@/components/client";
 import { Icon } from "@/components/Icon";
+import { EventTicket } from "@/components/EventTicket";
 import { PrizePhotos } from "@/components/Prizes";
 import { ImageUpload } from "@/components/Upload";
 import { NumInput } from "@/components/NumInput";
@@ -182,6 +183,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
       name: f.name, club: f.club, swiss_rounds: f.swiss_rounds, top_cut: f.top_cut,
       pace, starts_at: startsAt.toISOString(), checkin_minutes: f.checkin_minutes, capacity: f.capacity, min_rank: f.min_rank,
       prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, confirm_minutes: f.confirm_minutes, invite_only: f.invite_only, priority_hours: f.invite_only ? 0 : f.priority_hours ?? 0,
+      event_badge: f.event_badge?.name.trim() ? { name: f.event_badge.name.trim(), subtitle: f.event_badge.subtitle.trim() } : null,
       prize_hours: f.prize_hours, auto_advance: f.auto_advance, noshow_minutes: f.noshow_minutes,
       ...(f.format === "groups" ? { group_count: f.group_count, group_advance: f.group_advance } : {}),
       prize_list: f.prize_list.filter((x) => x.detail.trim()).map(({ optionsText, ...x }) => {
@@ -206,6 +208,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
     if (i === 1 && f.format === "groups" && f.capacity < f.group_count * 3) return `Con ${f.group_count} grupos el cupo debe ser de al menos ${f.group_count * 3} jugadores.`;
     if (i === 4) {
       if (f.prize_list.some((x) => !x.detail.trim())) return "Describe cada premio o quita los que estén vacíos.";
+      if (f.event_badge && f.event_badge.name.trim().length < 3) return "Ponle nombre a la insignia exclusiva (3 letras o más) o apágala.";
       const bad = f.prize_list.find((x) => x.choice === "lista" && (x.optionsText ?? (x.options ?? []).join("\n")).split("\n").filter((o) => o.trim()).length < 2);
       if (bad) return `“${bad.detail || "Un premio"}”: pon al menos 2 opciones, una por línea.`;
     }
@@ -510,6 +513,18 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
             options={withValue([24, 48, 72].map((n) => ({ v: n, l: `${n} h` })), f.prize_hours, (n) => `${n} h`)} />
         </Card>
       )}
+      <Card title="Insignia exclusiva" desc="Opcional. La gana solo quien termina este torneo, numerada por su lugar final (el campeón tiene la Nº 001). No cuesta nada y es un gran gancho.">
+        <Toggle checked={!!f.event_badge} onChange={(v) => set("event_badge", v ? { name: f.name.slice(0, 22), subtitle: "" } : null)} label="Dar insignia exclusiva" desc="Aparece en el perfil de cada jugador que lo termine." />
+        {f.event_badge && (
+          <>
+            <div className="fld"><label htmlFor="evn">Nombre de la insignia</label>
+              <input id="evn" className="inp" maxLength={22} value={f.event_badge.name} onChange={(e) => set("event_badge", { ...f.event_badge!, name: e.target.value })} placeholder="Ej. Copa Pioneros" /></div>
+            <div className="fld"><label htmlFor="evs">Subtítulo (opcional)</label>
+              <input id="evs" className="inp" maxLength={32} value={f.event_badge.subtitle} onChange={(e) => set("event_badge", { ...f.event_badge!, subtitle: e.target.value })} placeholder="Ej. Reta Uno · diciembre 2026" /></div>
+            <EventTicket b={{ name: f.event_badge.name || "Nombre", subtitle: f.event_badge.subtitle || null }} preview surface />
+          </>
+        )}
+      </Card>
       <Card title="Cómo y cuándo se entregan" desc="Por ejemplo, por intercambio en el juego o por transferencia, y por dónde contactas al ganador.">
         <textarea className="inp" aria-label="Cómo y cuándo se entregan los premios" maxLength={200} value={f.prizes} onChange={(e) => set("prizes", e.target.value)} placeholder="Ej. Por intercambio en el juego dentro de las 48 h siguientes al torneo" />
       </Card>

@@ -1,3 +1,4 @@
+import { EventTicket } from "@/components/EventTicket";
 import { PrizeList } from "@/components/Prizes";
 import { signPrizeImages } from "@/lib/prize-images";
 import Link from "@/components/Link";
@@ -123,6 +124,13 @@ export default async function Torneo({ params, searchParams }: { params: Promise
             </div>
           )}
           {t.notes && <p className="sm" style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>{t.notes}</p>}
+          {t.event_badge && (
+            <section className="col" style={{ gap: 8, marginTop: 10 }} aria-labelledby="insignia-ex">
+              <div className="row" style={{ gap: 8 }}><Icon name="star" size={20} className="lime" /><span id="insignia-ex" className="lbl">Insignia exclusiva</span></div>
+              <EventTicket b={t.event_badge} preview surface />
+              <span className="xs">Solo la gana quien termina este torneo, sin abandonar. Queda en tu perfil para siempre con tu número de edición.</span>
+            </section>
+          )}
           <div style={{ marginTop: 10 }}><PrizeList list={t.prize_list ?? []} note={t.prizes} imageUrls={prizeUrls} signedIn={!!me} /></div>
         </div>
       )}

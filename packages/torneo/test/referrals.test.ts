@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BADGES, BADGE_INFO, INVITE_ALPHABET, PRIORITY_MIN_ACTIVE, earnsPioneer, finishedTournament, hasPriority,
+  BADGES, BADGE_INFO, CLOSED_BADGES, INVITE_ALPHABET, PRIORITY_MIN_ACTIVE, editionLabel, eventEditions, finishedTournament, hasPriority,
   nextRecruiterTier, normalizeInviteCode, priorityEndsAt, recruiterBadges,
 } from "../src";
 
@@ -32,9 +32,14 @@ describe("invitaciones", () => {
     expect(nextRecruiterTier(5)).toBeNull();
   });
 
-  it("Pionero vence a la medianoche del 1 de enero de 2027 (hora de Ciudad de México)", () => {
-    expect(earnsPioneer(new Date("2026-12-31T23:59:00-06:00"))).toBe(true);
-    expect(earnsPioneer(new Date("2027-01-01T00:00:00-06:00"))).toBe(false);
+  it("Pionero quedó cerrada en Reta Zero", () => {
+    expect(CLOSED_BADGES).toContain("pionero");
+  });
+
+  it("insignia exclusiva: la edición sale del lugar final entre quienes terminaron", () => {
+    const e = eventEditions([{ u: "c", placement: 5 }, { u: "a", placement: 1 }, { u: "b", placement: 3 }]);
+    expect(e.map((x) => [x.u, x.edition, x.total])).toEqual([["a", 1, 3], ["b", 2, 3], ["c", 3, 3]]);
+    expect(editionLabel(1, 14)).toBe("Nº 001 de 014");
   });
 
   it("inscripción prioritaria con 2 amigos activos", () => {

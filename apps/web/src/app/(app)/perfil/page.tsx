@@ -1,5 +1,6 @@
 import Link from "@/components/Link";
 import { BadgeRow } from "@/components/Badge";
+import { EventTicket, type EventBadge } from "@/components/EventTicket";
 import { HunterCard } from "@/components/HunterCard";
 import { Icon } from "@/components/Icon";
 import { Stat } from "@/components/ui";
@@ -13,8 +14,9 @@ export const metadata = { title: "Mi perfil" };
 export default async function Perfil() {
   const me = await requireMe("/perfil");
   const supabase = await supabaseServer();
-  const [h, pos, badges] = await Promise.all([history(me.id, 200), me.season ? leaderboardPosition(me.id, me.season.id, me.pr) : Promise.resolve(undefined),
-    supabase.rpc("user_badges", { p_user: me.id }).then((r) => (r.data ?? []) as string[])]);
+  const [h, pos, badges, events] = await Promise.all([history(me.id, 200), me.season ? leaderboardPosition(me.id, me.season.id, me.pr) : Promise.resolve(undefined),
+    supabase.rpc("user_badges", { p_user: me.id }).then((r) => (r.data ?? []) as string[]),
+    supabase.from("event_badges").select("name,subtitle,edition,total,tournament_id").eq("user_id", me.id).order("earned_at", { ascending: false }).then((r) => (r.data ?? []) as (EventBadge & { tournament_id: string })[])]);
   const w = h.reduce((s, r) => s + r.wins, 0), l = h.reduce((s, r) => s + r.losses, 0), d = h.reduce((s, r) => s + r.draws, 0);
   const best = h.length ? Math.min(...h.map((r) => r.placement)) : null;
   return (
@@ -32,6 +34,7 @@ export default async function Perfil() {
         <Stat value={best ? ordinal(best) : "—"} label="Mejor" tone="lime" />
       </div>
       <BadgeRow owned={badges} />
+      {events.map((e) => <EventTicket key={e.tournament_id} b={e} surface />)}
       <Link href="/invitar" className="li n4" style={{ boxShadow: "inset 3px 0 0 var(--lime)" }}>
         <span className="avatar n4" style={{ background: "var(--lime)", color: "var(--bg)" }}><Icon name="users" /></span>
         <span className="grow"><span className="ttl">Invita amigos</span><span className="xs">Gana insignias e inscríbete antes en torneos</span></span>

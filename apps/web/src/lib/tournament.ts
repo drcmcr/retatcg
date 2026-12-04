@@ -8,7 +8,7 @@ export type T = {
   swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number;
   pace: { kind: string; windowHours?: number; sessions?: { startsAt: string; rounds: number[] }[] };
   deck_policy: string; restrictions: Record<string, unknown>; capacity: number; starts_at: string; checkin_minutes: number;
-  min_rank: number; confirm_minutes: number | null; round_minutes: number | null; prizes: string | null; prize_list: Prize[]; prize_hours: number; auto_advance: boolean; noshow_minutes: number | null; notes: string | null; invite_only: boolean; priority_hours: number; registration_opened_at: string | null; announcement: string | null; announcement_at: string | null;
+  min_rank: number; confirm_minutes: number | null; round_minutes: number | null; prizes: string | null; prize_list: Prize[]; prize_hours: number; auto_advance: boolean; noshow_minutes: number | null; notes: string | null; invite_only: boolean; priority_hours: number; registration_opened_at: string | null; event_badge: { name: string; subtitle: string | null } | null; announcement: string | null; announcement_at: string | null;
   lot_seed: string; stage: string | null; current_round: number; organizer_id: string; season_id: number | null;
   group_count: number; group_advance: number;
 };

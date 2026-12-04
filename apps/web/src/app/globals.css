@@ -605,3 +605,14 @@ a.prize-ph:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; 
 .rewards:focus { outline: none; }
 .rewards-x { position: absolute; top: 8px; right: 8px; }
 .rw-item { gap: 10px; padding: 8px 10px; }
+/* Insignia exclusiva de torneo: boleto con foil holográfico (ruta A, sin lima junto a violeta). */
+.ev-foil { position: relative; overflow: hidden; display: grid; place-items: center; background: linear-gradient(115deg, #AAFF01 0%, #01EEFE 30%, #9A78FF 55%, #01EEFE 78%, #AAFF01 100%); background-size: 260% 260%; }
+.ev-foil::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,0) 0 10px, rgba(255,255,255,.22) 10px 12px); mix-blend-mode: soft-light; pointer-events: none; }
+:root[data-motion=full] .ev-foil { animation: ev-foil 6s linear infinite; }
+@keyframes ev-foil { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+.ev-ticket { display: flex; width: 100%; min-height: 104px; clip-path: polygon(0 0, 100% 0, 100% 40%, calc(100% - 8px) 40%, calc(100% - 8px) 60%, 100% 60%, 100% 100%, 0 100%, 0 60%, 8px 60%, 8px 40%, 0 40%); }
+.ev-ticket .ev-foil { width: 104px; flex: none; border-right: 3px dashed var(--bg); }
+.ev-ticket-r { flex: 1; min-width: 0; background: var(--card); padding: 12px 16px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.ev-ticket.on-surface .ev-ticket-r { background: var(--surface); }
+.ev-num { font-family: var(--f-mono); font-weight: 500; color: var(--lime); font-size: 20px; }
+.ev-num small { color: var(--ink-2); font-size: 13px; }

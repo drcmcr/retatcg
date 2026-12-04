@@ -1,4 +1,4 @@
-import { BADGE_INFO, BADGES, PRIORITY_MIN_ACTIVE, nextRecruiterTier } from "@reta/torneo";
+import { BADGE_INFO, BADGES, CLOSED_BADGES, PRIORITY_MIN_ACTIVE, nextRecruiterTier } from "@reta/torneo";
 import { Badge } from "@/components/Badge";
 import { Icon } from "@/components/Icon";
 import { Prog, Status, TopBar } from "@/components/ui";
@@ -48,7 +48,7 @@ export function InviteView({ m, url, top, me, campaign, pending }: { m: Mine; ur
       <section className="col" style={{ gap: 8 }} aria-labelledby="insignias">
         <span id="insignias" className="lbl">Insignias</span>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }}>
-          {BADGES.map((b) => {
+          {BADGES.filter((b) => !CLOSED_BADGES.includes(b) || m.badges.includes(b)).map((b) => {
             const has = m.badges.includes(b);
             return (
               <div key={b} className="box n4 row" style={{ gap: 8, padding: 8, alignItems: "flex-start" }}>
