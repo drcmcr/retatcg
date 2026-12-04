@@ -1125,7 +1125,7 @@ describe("ventana de recompensas", () => {
     const y = await newUser("jugador_y");
     expect((await as(x, (tx) => tx`select public.my_unseen_rewards() as r`))[0]!.r).toBeNull();
     const t = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
-      name: "Copa Ventana", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "Copa Ventana", subtitle: "Prueba · dic 2026" }, starts_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+      name: "Copa Ventana", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "Copa Ventana", subtitle: "Prueba · dic 2026", design: "cumbre" }, starts_at: new Date(Date.now() + 5 * 60_000).toISOString(),
     })}) as id`))[0]!.id;
     await as(org, (tx) => tx`select public.publish_tournament(${t})`);
     for (const p of [x, y]) {
@@ -1141,12 +1141,15 @@ describe("ventana de recompensas", () => {
     expect(r.badges).toEqual([]);
     // Insignia exclusiva: una por jugador que terminó, numerada por lugar final.
     expect(r.events).toHaveLength(1);
-    expect(r.events[0]).toMatchObject({ name: "Copa Ventana", subtitle: "Prueba · dic 2026", total: 2, tournament_id: t });
+    expect(r.events[0]).toMatchObject({ name: "Copa Ventana", subtitle: "Prueba · dic 2026", total: 2, design: "cumbre", tournament_id: t });
+    // Cada diseño es de un solo torneo.
+    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Copia", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "Otra", design: "cumbre" } })})`)).rejects.toThrow(/ya es de otro torneo/);
+    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Sin", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "Otra" } })})`)).rejects.toThrow(/Elige un diseño/);
     const eds = await sql`select e.edition, x.placement from public.event_badges e join public.results x on x.user_id = e.user_id and x.tournament_id = e.tournament_id where e.tournament_id = ${t} order by e.edition`;
     expect(eds.map((e) => [e.edition, e.placement])).toEqual([[1, 1], [2, 2]]);
     expect((await sql`select count(*)::int n from public.notifications where user_id = ${x} and title = 'Insignia exclusiva: Copa Ventana'`)[0]!.n).toBe(1);
     // Nombre de insignia con groserías o muy largo: no se acepta.
-    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Mala", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "x".repeat(30) } })})`)).rejects.toThrow(/3 a 22/);
+    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Mala", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "x".repeat(30), design: "fundador" } })})`)).rejects.toThrow(/3 a 22/);
     await as(x, (tx) => tx`select public.mark_rewards_seen()`);
     expect((await as(x, (tx) => tx`select public.my_unseen_rewards() as r`))[0]!.r).toBeNull();
     // Cerrar la ventana de uno no la cierra para el otro.

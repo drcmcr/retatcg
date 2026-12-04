@@ -4,11 +4,10 @@
 // cuenta como "activo" cuando termina su primer torneo (llegó al final sin abandonar ni faltar).
 
 /** Insignias permanentes. No son medallas de temporada: no se reinician ni cuentan para la Final. */
-export const BADGES = ["pionero", "reclutador1", "reclutador3", "reclutador5"] as const;
+export const BADGES = ["reclutador1", "reclutador3", "reclutador5"] as const;
 export type BadgeCode = (typeof BADGES)[number];
 
 export const BADGE_INFO: Record<BadgeCode, { name: string; how: string }> = {
-  pionero: { name: "Pionero", how: "Terminó Reta Zero, el primer torneo de Reta. Ya no se puede ganar" },
   reclutador1: { name: "Reclutador I", how: "1 amigo que invitaste terminó su primer torneo" },
   reclutador3: { name: "Reclutador II", how: "3 amigos que invitaste terminaron su primer torneo" },
   reclutador5: { name: "Reclutador III", how: "5 amigos que invitaste terminaron su primer torneo" },
@@ -21,8 +20,12 @@ export const RECRUITER_TIERS: readonly (readonly [number, BadgeCode])[] = [
   [5, "reclutador5"],
 ];
 
-/** Insignias cerradas: solo las tiene quien ya las ganó; no se muestran como pendientes. */
-export const CLOSED_BADGES: readonly BadgeCode[] = ["pionero"];
+/**
+ * Diseños de insignias exclusivas de torneo. Cada diseño se usa en UN solo torneo (forma, color e ícono propios),
+ * para que se distingan a simple vista. Uno nuevo se agrega aquí y en la app.
+ */
+export const EVENT_DESIGNS = ["fundador", "cumbre"] as const;
+export type EventDesign = (typeof EVENT_DESIGNS)[number];
 
 /** Amigos activos necesarios para inscribirse antes que los demás en torneos con inscripción prioritaria. */
 export const PRIORITY_MIN_ACTIVE = 2;

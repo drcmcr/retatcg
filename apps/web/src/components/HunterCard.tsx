@@ -1,3 +1,4 @@
+import { EventTile, type EventBadge } from "@/components/EventTicket";
 import { Identicon } from "@/components/Identicon";
 import { Medal, MedalRow } from "@/components/Medal";
 import { Prog } from "@/components/ui";
@@ -13,6 +14,8 @@ export type CardData = {
   titleForm: string | null;
   season?: number;
   leaderboardPosition?: number;
+  /** Insignias exclusivas de torneo: se presumen en la vitrina de la tarjeta. */
+  exclusives?: EventBadge[];
 };
 
 /** Tarjeta de cazador: acabado por rango, PR, progreso, título y las 8 medallas. */
@@ -48,6 +51,14 @@ export function HunterCard({ d, showMedals = true }: { d: CardData; showMedals?:
             <span className="lbl" style={{ fontSize: 16 }}>Medallas · {d.medals.length} de 8</span>
             <MedalRow owned={d.medals} />
           </>
+        )}
+        {!!d.exclusives?.length && (
+          <div className="hcard-vitrina">
+            <span className="lbl" style={{ fontSize: 16 }}>Exclusivas</span>
+            <div className="row wrap" style={{ gap: 8, justifyContent: "flex-end" }}>
+              {d.exclusives.slice(0, 6).map((b, i) => <EventTile key={`${b.name}-${i}`} b={b} size={28} />)}
+            </div>
+          </div>
         )}
       </div>
     </div>

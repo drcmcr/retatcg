@@ -8,7 +8,7 @@ export type Session = { startsAt: string; rounds: string };
 export type FormValue = {
   name: string; club: string; category: string; format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number;
   pace: string; windowHours: number; sessions: Session[]; starts_at: string; checkin_minutes: number; capacity: number; deck_policy: string;
-  restrictions: Restrictions; min_rank: number; prizes: string; notes: string; round_minutes: string; expected: number; invite_only: boolean; priority_hours: number; prize_list: Prize[]; event_badge: { name: string; subtitle: string } | null;
+  restrictions: Restrictions; min_rank: number; prizes: string; notes: string; round_minutes: string; expected: number; invite_only: boolean; priority_hours: number; prize_list: Prize[]; event_badge: { name: string; subtitle: string; design: string } | null;
   prize_hours: number; auto_advance: boolean; noshow_minutes: number | null; confirm_minutes: string;
   group_count: number; group_advance: number;
 };
@@ -44,7 +44,8 @@ export function formFromTournament(t: T, copy = false): FormValue {
     restrictions: (t.restrictions ?? {}) as Restrictions, min_rank: t.min_rank, prizes: t.prizes ?? "", prize_list: t.prize_list ?? [],
     prize_hours: t.prize_hours ?? 48, auto_advance: t.auto_advance ?? true, noshow_minutes: t.noshow_minutes ?? null,
     confirm_minutes: t.confirm_minutes ? String(t.confirm_minutes) : "", notes: t.notes ?? "",
-    round_minutes: t.round_minutes ? String(t.round_minutes) : "", expected: t.capacity, invite_only: !!t.invite_only, priority_hours: t.priority_hours ?? 0, event_badge: t.event_badge ? { name: t.event_badge.name, subtitle: t.event_badge.subtitle ?? "" } : null,
+    round_minutes: t.round_minutes ? String(t.round_minutes) : "", expected: t.capacity, invite_only: !!t.invite_only, priority_hours: t.priority_hours ?? 0, // Una plantilla no copia la insignia: cada diseño es de un solo torneo.
+    event_badge: !copy && t.event_badge ? { name: t.event_badge.name, subtitle: t.event_badge.subtitle ?? "", design: t.event_badge.design ?? "cumbre" } : null,
     group_count: t.group_count ?? 4, group_advance: t.group_advance ?? 2,
   };
 }

@@ -9,7 +9,8 @@ import {
 import { createTournament, updateTournament } from "@/actions/staff";
 import { useToast } from "@/components/client";
 import { Icon } from "@/components/Icon";
-import { EventTicket } from "@/components/EventTicket";
+import { EVENT_DESIGNS } from "@reta/torneo";
+import { EVENT_DESIGN_INFO, EventTicket, EventTile } from "@/components/EventTicket";
 import { PrizePhotos } from "@/components/Prizes";
 import { ImageUpload } from "@/components/Upload";
 import { NumInput } from "@/components/NumInput";
@@ -122,9 +123,9 @@ function Card({ title, desc, children, locked }: { title: string; desc?: string;
 
 const withValue = <V extends string | number>(opts: Opt<V>[], v: V, l: (v: V) => string): Opt<V>[] => (opts.some((o) => o.v === v) ? opts : [...opts, { v, l: l(v) }]);
 
-export function TournamentForm({ initial, id, locked, superadmin, templates = [], userId, imageUrls = {} }: {
+export function TournamentForm({ initial, id, locked, superadmin, templates = [], userId, imageUrls = {}, takenDesigns = [] }: {
   initial?: FormValue; id?: string; locked?: boolean; superadmin?: boolean; templates?: { id: string; label: string; value: FormValue }[];
-  userId: string; imageUrls?: Record<string, string>;
+  userId: string; imageUrls?: Record<string, string>; takenDesigns?: string[];
 }) {
   const creating = !id;
   const [f, setF] = useState<FormValue>(initial ?? defaultForm());
@@ -183,7 +184,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
       name: f.name, club: f.club, swiss_rounds: f.swiss_rounds, top_cut: f.top_cut,
       pace, starts_at: startsAt.toISOString(), checkin_minutes: f.checkin_minutes, capacity: f.capacity, min_rank: f.min_rank,
       prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, confirm_minutes: f.confirm_minutes, invite_only: f.invite_only, priority_hours: f.invite_only ? 0 : f.priority_hours ?? 0,
-      event_badge: f.event_badge?.name.trim() ? { name: f.event_badge.name.trim(), subtitle: f.event_badge.subtitle.trim() } : null,
+      event_badge: f.event_badge?.name.trim() ? { name: f.event_badge.name.trim(), subtitle: f.event_badge.subtitle.trim(), design: f.event_badge.design } : null,
       prize_hours: f.prize_hours, auto_advance: f.auto_advance, noshow_minutes: f.noshow_minutes,
       ...(f.format === "groups" ? { group_count: f.group_count, group_advance: f.group_advance } : {}),
       prize_list: f.prize_list.filter((x) => x.detail.trim()).map(({ optionsText, ...x }) => {
@@ -513,17 +514,38 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
             options={withValue([24, 48, 72].map((n) => ({ v: n, l: `${n} h` })), f.prize_hours, (n) => `${n} h`)} />
         </Card>
       )}
-      <Card title="Insignia exclusiva" desc="Opcional. La gana solo quien termina este torneo, numerada por su lugar final (el campeón tiene la Nº 001). No cuesta nada y es un gran gancho.">
-        <Toggle checked={!!f.event_badge} onChange={(v) => set("event_badge", v ? { name: f.name.slice(0, 22), subtitle: "" } : null)} label="Dar insignia exclusiva" desc="Aparece en el perfil de cada jugador que lo termine." />
-        {f.event_badge && (
-          <>
-            <div className="fld"><label htmlFor="evn">Nombre de la insignia</label>
-              <input id="evn" className="inp" maxLength={22} value={f.event_badge.name} onChange={(e) => set("event_badge", { ...f.event_badge!, name: e.target.value })} placeholder="Ej. Copa Pioneros" /></div>
-            <div className="fld"><label htmlFor="evs">Subtítulo (opcional)</label>
-              <input id="evs" className="inp" maxLength={32} value={f.event_badge.subtitle} onChange={(e) => set("event_badge", { ...f.event_badge!, subtitle: e.target.value })} placeholder="Ej. Reta Uno · diciembre 2026" /></div>
-            <EventTicket b={{ name: f.event_badge.name || "Nombre", subtitle: f.event_badge.subtitle || null }} preview surface />
-          </>
-        )}
+      <Card title="Insignia exclusiva" desc="Opcional. La gana solo quien termina este torneo, numerada por su lugar final (el campeón tiene la Nº 001). Cada diseño es de un solo torneo.">
+        {(() => {
+          const free = EVENT_DESIGNS.filter((d) => !takenDesigns.includes(d) || d === f.event_badge?.design);
+          if (!free.length && !f.event_badge) return <span className="hint"><Icon name="info" size={15} />Ya se usaron todos los diseños. Pide uno nuevo para este torneo.</span>;
+          return (
+            <>
+              <Toggle checked={!!f.event_badge} onChange={(v) => set("event_badge", v ? { name: f.name.slice(0, 22), subtitle: "", design: free[0]! } : null)} label="Dar insignia exclusiva" desc="Aparece en la tarjeta de cazador de cada jugador que lo termine." />
+              {f.event_badge && (
+                <>
+                  <span className="flabel">Diseño</span>
+                  <div className="row wrap" style={{ gap: 8 }}>
+                    {EVENT_DESIGNS.map((d) => {
+                      const taken = takenDesigns.includes(d) && d !== f.event_badge?.design;
+                      return (
+                        <button key={d} type="button" className={`chip o${f.event_badge?.design === d ? " on" : ""}`} aria-pressed={f.event_badge?.design === d} disabled={taken}
+                          onClick={() => set("event_badge", { ...f.event_badge!, design: d })} style={{ gap: 8, opacity: taken ? 0.5 : 1 }}>
+                          <EventTile b={{ name: EVENT_DESIGN_INFO[d].name, design: d }} size={22} />
+                          {EVENT_DESIGN_INFO[d].name}{taken ? " · ya usado" : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="fld"><label htmlFor="evn">Nombre de la insignia</label>
+                    <input id="evn" className="inp" maxLength={22} value={f.event_badge.name} onChange={(e) => set("event_badge", { ...f.event_badge!, name: e.target.value })} placeholder="Ej. Copa Pioneros" /></div>
+                  <div className="fld"><label htmlFor="evs">Subtítulo (opcional)</label>
+                    <input id="evs" className="inp" maxLength={32} value={f.event_badge.subtitle} onChange={(e) => set("event_badge", { ...f.event_badge!, subtitle: e.target.value })} placeholder="Ej. Reta Uno · diciembre 2026" /></div>
+                  <EventTicket b={{ name: f.event_badge.name || "Nombre", subtitle: f.event_badge.subtitle || null, design: f.event_badge.design }} preview surface />
+                </>
+              )}
+            </>
+          );
+        })()}
       </Card>
       <Card title="Cómo y cuándo se entregan" desc="Por ejemplo, por intercambio en el juego o por transferencia, y por dónde contactas al ganador.">
         <textarea className="inp" aria-label="Cómo y cuándo se entregan los premios" maxLength={200} value={f.prizes} onChange={(e) => set("prizes", e.target.value)} placeholder="Ej. Por intercambio en el juego dentro de las 48 h siguientes al torneo" />

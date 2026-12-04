@@ -616,3 +616,9 @@ a.prize-ph:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; 
 .ev-ticket.on-surface .ev-ticket-r { background: var(--surface); }
 .ev-num { font-family: var(--f-mono); font-weight: 500; color: var(--lime); font-size: 20px; }
 .ev-num small { color: var(--ink-2); font-size: 13px; }
+.ev-mini { flex: none; display: inline-grid; place-items: center; clip-path: polygon(0 0, 100% 0, 100% 35%, calc(100% - 4px) 35%, calc(100% - 4px) 65%, 100% 65%, 100% 100%, 0 100%, 0 65%, 4px 65%, 4px 35%, 0 35%); }
+.ev-coin-card { display: flex; align-items: center; gap: 14px; background: var(--card); padding: 12px 16px; }
+.ev-coin-card.on-surface { background: var(--surface); }
+.ev-coin { flex: none; display: grid; place-items: center; }
+/* Vitrina de exclusivas dentro de la tarjeta de cazador. */
+.hcard-vitrina { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); }

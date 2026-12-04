@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BADGES, BADGE_INFO, CLOSED_BADGES, INVITE_ALPHABET, PRIORITY_MIN_ACTIVE, editionLabel, eventEditions, finishedTournament, hasPriority,
+  BADGES, BADGE_INFO, EVENT_DESIGNS, INVITE_ALPHABET, PRIORITY_MIN_ACTIVE, editionLabel, eventEditions, finishedTournament, hasPriority,
   nextRecruiterTier, normalizeInviteCode, priorityEndsAt, recruiterBadges,
 } from "../src";
 
@@ -32,8 +32,8 @@ describe("invitaciones", () => {
     expect(nextRecruiterTier(5)).toBeNull();
   });
 
-  it("Pionero quedó cerrada en Reta Zero", () => {
-    expect(CLOSED_BADGES).toContain("pionero");
+  it("Fundador (Reta Zero) y Cumbre (Copa Pioneros) son diseños distintos", () => {
+    expect(EVENT_DESIGNS).toEqual(["fundador", "cumbre"]);
   });
 
   it("insignia exclusiva: la edición sale del lugar final entre quienes terminaron", () => {

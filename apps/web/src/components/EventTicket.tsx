@@ -1,33 +1,76 @@
-import { EVENT_D } from "@/lib/badges";
+// Insignias exclusivas de torneo. Cada diseño (forma, color e ícono) es de un solo torneo, para distinguirlas a simple vista:
+//   · fundador (Reta Zero): moneda con borde de degradado verde y un 0 pixel.
+//   · cumbre (Copa Pioneros): boleto holográfico con la bandera sobre la cumbre.
+import type { EventDesign } from "@reta/torneo";
+import { COIN_D, EVENT_D } from "@/lib/badges";
 
-export type EventBadge = { name: string; subtitle?: string | null; edition?: number; total?: number };
+export type EventBadge = { name: string; subtitle?: string | null; edition?: number; total?: number; design?: EventDesign | string | null };
 
 const pad = (n: number) => String(n).padStart(3, "0");
+const label = (b: EventBadge) => `Insignia exclusiva ${b.name}${b.edition && b.total ? `, edición ${b.edition} de ${b.total}` : ""}`;
 
-/** Insignia exclusiva de un torneo: boleto con foil y número de edición (o "Tu número sale de tu lugar final" en la vista previa). */
-export function EventTicket({ b, surface, preview }: { b: EventBadge; surface?: boolean; preview?: boolean }) {
-  const label = b.edition && b.total ? `Edición ${b.edition} de ${b.total}` : "";
+/** Diseños disponibles para el formulario. */
+export const EVENT_DESIGN_INFO: Record<EventDesign, { name: string; desc: string }> = {
+  fundador: { name: "Fundador", desc: "Moneda con borde verde y un 0" },
+  cumbre: { name: "Cumbre", desc: "Boleto holográfico con bandera" },
+};
+
+function Coin({ s }: { s: number }) {
+  const id = `verde-${s}`;
   return (
-    <div className={`ev-ticket${surface ? " on-surface" : ""}`} role="img" aria-label={`Insignia exclusiva ${b.name}${label ? `, ${label}` : ""}`}>
+    <svg width={s} height={s} viewBox="0 0 32 32" shapeRendering="crispEdges" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#D4FF80" /><stop offset=".35" stopColor="#AAFF01" /><stop offset=".7" stopColor="#3DDC97" /><stop offset="1" stopColor="#AAFF01" />
+        </linearGradient>
+      </defs>
+      <path fill={`url(#${id})`} d={COIN_D.rim} />
+      <path fill="#121218" d={COIN_D.body} />
+      <path fill={`url(#${id})`} d={COIN_D.num} />
+      <path fill="#FFFFFF" d={COIN_D.hi} />
+    </svg>
+  );
+}
+
+function Numbering({ b, preview, color }: { b: EventBadge; preview?: boolean; color?: string }) {
+  if (b.edition && b.total) return <span className="ev-num" style={color ? { color } : undefined}>Nº {pad(b.edition)} <small>de {pad(b.total)}</small></span>;
+  return preview ? <span className="xs" style={{ color: "var(--lime)" }}>Tu número sale de tu lugar final</span> : null;
+}
+
+/** Vista grande: boleto (cumbre) o moneda con datos (fundador). */
+export function EventTicket({ b, surface, preview }: { b: EventBadge; surface?: boolean; preview?: boolean }) {
+  if (b.design === "fundador") {
+    return (
+      <div className={`ev-coin-card n4${surface ? " on-surface" : ""}`} role="img" aria-label={label(b)}>
+        <span className="ev-coin"><Coin s={88} /></span>
+        <div className="col" style={{ gap: 4, minWidth: 0 }} aria-hidden="true">
+          <span className="px20" style={{ fontSize: 26, lineHeight: 1, color: "var(--white)" }}>{b.name}</span>
+          {b.subtitle && <span className="xs">{b.subtitle}</span>}
+          <Numbering b={b} preview={preview} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={`ev-ticket${surface ? " on-surface" : ""}`} role="img" aria-label={label(b)}>
       <div className="ev-foil" aria-hidden="true">
         <svg width={72} height={60} viewBox="0 0 24 20" shapeRendering="crispEdges"><path fill="#0E0E12" d={EVENT_D} /></svg>
       </div>
       <div className="ev-ticket-r" aria-hidden="true">
         <span className="px20" style={{ fontSize: 24, lineHeight: 1, color: "var(--ink)" }}>{b.name}</span>
         {b.subtitle && <span className="xs">{b.subtitle}</span>}
-        {b.edition && b.total
-          ? <span className="ev-num">Nº {pad(b.edition)} <small>de {pad(b.total)}</small></span>
-          : preview && <span className="xs" style={{ color: "var(--lime)" }}>Tu número sale de tu lugar final</span>}
+        <Numbering b={b} preview={preview} />
       </div>
     </div>
   );
 }
 
-/** Versión chica (para filas): solo el foil con la cumbre. */
-export function EventTile({ b, size = 28 }: { b: EventBadge; size?: number }) {
+/** Versión chica (vitrina de la tarjeta y filas): moneda o boleto, cada una con su forma. */
+export function EventTile({ b, size = 30 }: { b: EventBadge; size?: number }) {
+  if (b.design === "fundador") return <span role="img" aria-label={label(b)} style={{ display: "inline-grid", flex: "none" }}><Coin s={size + 4} /></span>;
   return (
-    <span className="ev-foil n4" style={{ width: size, height: size }} role="img" aria-label={`Insignia exclusiva ${b.name}${b.edition ? `, Nº ${b.edition}` : ""}`}>
-      <svg width={Math.round(size * 0.72)} height={Math.round(size * 0.6)} viewBox="0 0 24 20" shapeRendering="crispEdges" aria-hidden="true"><path fill="#0E0E12" d={EVENT_D} /></svg>
+    <span className="ev-foil ev-mini" style={{ height: size, width: Math.round(size * 1.5) }} role="img" aria-label={label(b)}>
+      <svg width={Math.round(size * 0.86)} height={Math.round(size * 0.72)} viewBox="0 0 24 20" shapeRendering="crispEdges" aria-hidden="true"><path fill="#0E0E12" d={EVENT_D} /></svg>
     </span>
   );
 }

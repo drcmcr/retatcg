@@ -89,7 +89,7 @@ export function RewardsWindow({ data }: { data: Rewards }) {
             {data.badges.map((b, i) => (
               <li key={b.badge} className="box card n4 row m-rise rw-item" style={{ "--i": medals.length + i + 2 } as React.CSSProperties}>
                 <Badge code={b.badge} size={40} />
-                <span className="col" style={{ gap: 0 }}><b className="px lime" style={{ fontSize: 19 }}>Insignia {BADGE_INFO[b.badge].name}</b><span className="xs">{b.badge === "pionero" ? "Por jugar en los primeros días de Reta" : "Por traer amigos que ya juegan"}</span></span>
+                <span className="col" style={{ gap: 0 }}><b className="px lime" style={{ fontSize: 19 }}>Insignia {BADGE_INFO[b.badge].name}</b><span className="xs">Por traer amigos que ya juegan</span></span>
               </li>
             ))}
             {r?.prize && (
