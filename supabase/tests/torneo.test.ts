@@ -1163,3 +1163,33 @@ describe("ventana de recompensas", () => {
     expect((await as(y, (tx) => tx`select public.my_unseen_rewards() as r`))[0]!.r).not.toBeNull();
   });
 });
+
+describe("recordatorio para empezar", () => {
+  it("avisa al staff 15 min antes, a la hora y si sigue sin empezar a los 30 min", async () => {
+    const org = await newUser("org_reloj");
+    await sql`insert into public.platform_roles (user_id, role) values (${org}, 'organizer')`;
+    const t = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Reloj", category: "casual", format: "swiss", swiss_rounds: 1, pace: { kind: "ventana", windowHours: 24 },
+      starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    })}) as id`))[0]!.id;
+    const count = async (title: string) => (await sql`select count(*)::int n from public.notifications where user_id = ${org} and title like ${title}`)[0]!.n;
+    // En borrador no avisa.
+    await sql`select public._start_reminders()`;
+    expect(await count("%Copa Reloj%")).toBe(0);
+    await as(org, (tx) => tx`select public.publish_tournament(${t})`);
+    await sql`select public._start_reminders()`;
+    await sql`select public._start_reminders()`;
+    expect(await count("En 15 minutos empieza Copa Reloj")).toBe(1);
+    // Llegó la hora (cambiar la hora reinicia los avisos).
+    await sql`update public.tournaments set starts_at = now() - interval '1 minute' where id = ${t}`;
+    await sql`select public._start_reminders()`;
+    await sql`select public._start_reminders()`;
+    expect(await count("Es hora de empezar Copa Reloj")).toBe(1);
+    // Media hora tarde.
+    await sql`update public.tournaments set starts_at = now() - interval '31 minutes', start_reminded_at = now(), start_soon_at = now() where id = ${t}`;
+    await sql`select public._start_reminders()`;
+    await sql`select public._start_reminders()`;
+    expect(await count("Copa Reloj sigue sin empezar")).toBe(1);
+    expect(await count("Es hora de empezar Copa Reloj")).toBe(1);
+  });
+});
