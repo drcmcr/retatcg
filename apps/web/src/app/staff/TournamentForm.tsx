@@ -133,6 +133,8 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
   // Vistas previas de fotos de premios: las ya guardadas (enlace firmado) y las recién subidas (blob local).
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>(imageUrls);
   const [archText, setArchText] = useState((f.restrictions.allowedArchetypes ?? []).join("\n"));
+  // Texto tal cual se escribe (con espacios), para no recortarlo mientras se teclea; la lista se saca de aquí.
+  const [banText, setBanText] = useState((f.restrictions.bannedCards ?? []).join(", "));
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
@@ -149,6 +151,7 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
         setF({ ...defaultForm(), ...saved.f });
         setStep(Math.min(Math.max(0, saved.step ?? 0), STEPS.length - 1));
         setArchText((saved.f.restrictions?.allowedArchetypes ?? []).join("\n"));
+        setBanText((saved.f.restrictions?.bannedCards ?? []).join(", "));
       }
     } catch { /* nada */ }
   }, [creating]);
@@ -249,6 +252,7 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
     if (!t) return;
     setF(t.value);
     setArchText((t.value.restrictions.allowedArchetypes ?? []).join("\n"));
+    setBanText((t.value.restrictions.bannedCards ?? []).join(", "));
     toast({ tone: "ok", text: "Copiamos la configuración. Revisa el nombre y la fecha." });
   }
 
@@ -388,7 +392,7 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
             </select>
           </div>
           {f.restrictions.ex?.kind === "maximo" && <div className="fld"><label htmlFor="exm">Máximo de ex</label><NumInput id="exm" className="inp" min={1} max={20} value={f.restrictions.ex.count ?? 2} onValue={(n) => setR({ ex: { kind: "maximo", count: n } })} disabled={decksLocked} /></div>}
-          <div className="fld"><label htmlFor="ban">Cartas prohibidas (separadas por coma)</label><input id="ban" className="inp" disabled={decksLocked} value={(f.restrictions.bannedCards ?? []).join(", ")} onChange={(e) => setR({ bannedCards: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></div>
+          <div className="fld"><label htmlFor="ban">Cartas prohibidas (separadas por coma)</label><input id="ban" className="inp" disabled={decksLocked} value={banText} placeholder="Carta 1, Carta 2 (variante)" onChange={(e) => { setBanText(e.target.value); const list = e.target.value.split(",").map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean); setR({ bannedCards: list.length ? list : undefined }); }} /></div>
           <div className="row wrap" style={{ gap: 16 }}>
             {([["onlyDiamondRarity", "Solo rareza de rombos"], ["noPromos", "Sin promos"]] as const).map(([k, l]) => (
               <label key={k} className="check"><input type="checkbox" disabled={decksLocked} checked={!!f.restrictions[k]} onChange={(e) => setR({ [k]: e.target.checked || undefined })} /><span className="cb">{f.restrictions[k] && <Icon name="check" size={16} weight={3} />}</span><span>{l}</span></label>
