@@ -28,6 +28,10 @@ describe("restricciones de mazo", () => {
     expect(hasRestrictions({ ex: { kind: "permitidos" } })).toBe(false);
     expect(effectiveDeckPolicy("libre", { noPromos: true })).toBe("por_ronda");
     expect(effectiveDeckPolicy("libre", {})).toBe("libre");
+    // Sin registro: la carta prohibida se hace valer con reportes al juez, no se declara mazo.
+    expect(effectiveDeckPolicy("libre", { bannedCards: ["Darkrai"], reportOnly: true })).toBe("libre");
+    expect(hasRestrictions({ bannedCards: ["Darkrai"], reportOnly: true })).toBe(true);
+    expect(effectiveDeckPolicy("fijo", { bannedCards: ["Darkrai"], reportOnly: true })).toBe("fijo");
     expect(effectiveDeckPolicy("fijo", { noPromos: true })).toBe("fijo");
   });
 

@@ -1,3 +1,4 @@
+import { effectiveDeckPolicy } from "@/lib/rules";
 import { notFound, redirect } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { TopBar } from "@/components/ui";
@@ -16,7 +17,7 @@ export default async function Mazo({ params }: { params: Promise<{ code: string 
   if (!t) notFound();
   const rules = describeRestrictions(t.restrictions).filter((r) => !r.startsWith(ARCH_RULE));
   const list = allowedArchetypes(t.restrictions);
-  const policy = t.deck_policy === "libre" && rules.length ? "por_ronda" : t.deck_policy;
+  const policy = effectiveDeckPolicy(t);
   if (policy === "libre") redirect(`/torneo/${t.code}`);
   const round = policy === "fijo" ? 0 : t.status === "running" ? t.current_round + 1 : 1;
   const supabase = await supabaseServer();

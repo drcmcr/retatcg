@@ -2,6 +2,8 @@
 export type Restrictions = {
   allowedSets?: string[]; upToReleaseOrder?: number; upToSetName?: string; bannedCards?: string[]; limitedCards?: string[];
   ex?: { kind: string; count?: number }; onlyDiamondRarity?: boolean; noPromos?: boolean; monotype?: string; freeText?: string; allowedArchetypes?: string[];
+  /** Mazo libre sin registro: las faltas se reportan al juez (reportOnly del motor). */
+  reportOnly?: boolean;
 };
 
 /** Prefijo de la regla de lista de mazos (el formulario de mazo la muestra como selector, no como casilla). */

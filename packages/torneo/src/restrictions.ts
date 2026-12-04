@@ -28,6 +28,11 @@ export interface DeckRestrictions {
   freeText?: string;
   /** Lista cerrada de mazos (arquetipos) permitidos: el jugador elige uno de la lista. */
   allowedArchetypes?: readonly string[];
+  /**
+   * Mazo libre sin registro: las restricciones se respetan por honor. Si alguien las rompe, su rival lo reporta
+   * con "Llamar juez" y el staff lo expulsa. No se sube captura ni hay revisión.
+   */
+  reportOnly?: boolean;
 }
 
 /** Límites de la lista de mazos permitidos. */
@@ -84,9 +89,12 @@ export function hasRestrictions(r: DeckRestrictions): boolean {
   );
 }
 
-/** Con restricciones, el mazo libre no se puede revisar: la regla sube a "por ronda" como mínimo. */
+/**
+ * Con restricciones, el mazo libre no se puede revisar: la regla sube a "por ronda" como mínimo.
+ * Excepción: "sin registro" (reportOnly), donde se queda libre y las faltas se reportan al juez.
+ */
 export function effectiveDeckPolicy(chosen: DeckPolicy, r: DeckRestrictions): DeckPolicy {
-  return chosen === "libre" && hasRestrictions(r) ? "por_ronda" : chosen;
+  return chosen === "libre" && hasRestrictions(r) && !r.reportOnly ? "por_ronda" : chosen;
 }
 
 /** Errores de configuración que el asistente muestra al organizador. */

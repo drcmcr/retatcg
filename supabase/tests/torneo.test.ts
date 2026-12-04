@@ -1227,3 +1227,26 @@ describe("avisar a todos", () => {
     expect((await as(admin, (tx) => tx`select public.broadcast_preview(${t}) as p`))[0]!.p.sent_notified).toBe(r.notified);
   });
 });
+
+describe("mazo libre sin registro", () => {
+  it("la carta prohibida se reporta al juez: no se declara mazo ni llegan recordatorios; las reglas se ajustan si nadie ha registrado", async () => {
+    const org = await newUser("org_honor");
+    await sql`insert into public.platform_roles (user_id, role) values (${org}, 'organizer')`;
+    const p1 = await newUser("honor_uno");
+    const t = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Honor", category: "casual", format: "swiss", swiss_rounds: 1, deck_policy: "libre",
+      restrictions: { bannedCards: ["Darkrai"] }, starts_at: new Date(Date.now() + 5 * 3_600_000).toISOString(),
+    })}) as id`))[0]!.id;
+    await as(org, (tx) => tx`select public.publish_tournament(${t})`);
+    await as(p1, (tx) => tx`select public.register(${t})`);
+    // Con la inscripción abierta y sin mazos registrados, se puede pasar a "sin registro" y se avisa al inscrito.
+    await as(org, (tx) => tx`select public.update_tournament(${t}, ${sql.json({ deck_policy: "libre", restrictions: { bannedCards: ["Darkrai"], reportOnly: true } })})`);
+    expect((await sql`select restrictions from public.tournaments where id = ${t}`)[0]!.restrictions).toEqual({ bannedCards: ["Darkrai"], reportOnly: true });
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${p1} and title = 'Cambiaron las reglas de mazo de Copa Honor'`)[0]!.n).toBe(1);
+    await expect(as(p1, (tx) => tx`select public.declare_deck(${t}, 1, 'Cualquiera', ${`${t}/${p1}/x.jpg`})`)).rejects.toThrow(/no pide declarar/);
+    await sql`select public._deck_reminders()`;
+    expect((await sql`select count(*)::int n from public.email_outbox where user_id = ${p1} and kind = 'mazo'`)[0]!.n).toBe(0);
+    // El formato sigue bloqueado con la inscripción abierta.
+    await expect(as(org, (tx) => tx`select public.update_tournament(${t}, ${sql.json({ format: "single_elim" })})`)).rejects.toThrow(/inscripción abierta/);
+  });
+});

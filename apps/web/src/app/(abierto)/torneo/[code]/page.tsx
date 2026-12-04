@@ -10,7 +10,7 @@ import { Identicon } from "@/components/Identicon";
 import { Empty, Status, TopBar } from "@/components/ui";
 import { PendingTables } from "@/components/PendingTables";
 import { RulesList } from "@/components/Rules";
-import { tournamentRules } from "@/lib/rules";
+import { effectiveDeckPolicy, tournamentRules } from "@/lib/rules";
 import { getMe } from "@/lib/auth";
 import { CATEGORY, DECK_LABEL, PACE_LABEL, formatLabel } from "@/lib/game";
 import { fmtDateTime, fmtTime } from "@/lib/format";
@@ -47,7 +47,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
   const taken = regs.filter((r) => r.status === "registered" || r.status === "checked_in").length;
   const cat = CATEGORY[t.category]!;
   const rest = describeRestrictions(t.restrictions);
-  const effPolicy = t.deck_policy === "libre" && rest.length ? "por_ronda" : t.deck_policy;
+  const effPolicy = effectiveDeckPolicy(t);
   const ruleItems = tournamentRules(t);
   // Inscripción prioritaria en curso (para avisar antes de que alguien intente inscribirse).
   const priorityEnd = t.status === "registration" && !t.invite_only && t.priority_hours > 0 && t.registration_opened_at

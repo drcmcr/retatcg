@@ -1,3 +1,4 @@
+import { effectiveDeckPolicy } from "@/lib/rules";
 import { ActionButton, LiveRefresh } from "@/components/client";
 import { Identicon } from "@/components/Identicon";
 import { Status } from "@/components/ui";
@@ -48,7 +49,7 @@ export default async function Inscritos({ params }: { params: Promise<{ id: stri
   const { data: inv } = t.invite_only ? await supabase.from("tournament_invites").select("label,registration_id").eq("tournament_id", t.id).eq("status", "used") : { data: [] };
   const invitedAs = new Map((inv ?? []).map((i) => [i.registration_id as string, i.label as string]));
   // Misma regla que ve el jugador en /torneo/[code]/mazo: "libre" con restricciones se vuelve "por ronda".
-  const deckPolicy = t.deck_policy === "libre" && describeRestrictions(t.restrictions).length ? "por_ronda" : t.deck_policy;
+  const deckPolicy = effectiveDeckPolicy(t);
   const deckRound = deckPolicy === "fijo" ? 0 : t.status === "running" ? t.current_round + 1 : 1;
   const showDeck = deckPolicy !== "libre" && ["registration", "running"].includes(t.status);
   const { data: decks } = showDeck

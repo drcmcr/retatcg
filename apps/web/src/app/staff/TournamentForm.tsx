@@ -123,8 +123,8 @@ function Card({ title, desc, children, locked }: { title: string; desc?: string;
 
 const withValue = <V extends string | number>(opts: Opt<V>[], v: V, l: (v: V) => string): Opt<V>[] => (opts.some((o) => o.v === v) ? opts : [...opts, { v, l: l(v) }]);
 
-export function TournamentForm({ initial, id, locked, superadmin, templates = [], userId, imageUrls = {}, takenDesigns = [] }: {
-  initial?: FormValue; id?: string; locked?: boolean; superadmin?: boolean; templates?: { id: string; label: string; value: FormValue }[];
+export function TournamentForm({ initial, id, locked, decksLocked = locked, superadmin, templates = [], userId, imageUrls = {}, takenDesigns = [] }: {
+  initial?: FormValue; id?: string; locked?: boolean; /** Reglas de mazo: editables con la inscripción abierta hasta que alguien registra mazo. */ decksLocked?: boolean; superadmin?: boolean; templates?: { id: string; label: string; value: FormValue }[];
   userId: string; imageUrls?: Record<string, string>; takenDesigns?: string[];
 }) {
   const creating = !id;
@@ -193,7 +193,8 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
         return { place: x.place, kind: x.kind, detail: x.detail.trim(), ...(choice !== "none" ? { choice } : {}), ...(options ? { options } : {}), ...(x.images?.length ? { images: x.images } : {}) };
       }),
     };
-    if (!locked) Object.assign(base, { category: f.category, format: f.format, deck_policy: f.deck_policy, restrictions: f.restrictions, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of });
+    if (!locked) Object.assign(base, { category: f.category, format: f.format, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of });
+    if (!decksLocked) Object.assign(base, { deck_policy: f.deck_policy, restrictions: f.restrictions });
     return base;
   }
 
@@ -366,13 +367,13 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
 
   const decks = (
     <>
-      <Card title="Regla de mazo" locked={locked}>
-        <Choice label="Regla de mazo" value={f.deck_policy} onChange={(v) => set("deck_policy", v)} disabled={locked}
+      <Card title="Regla de mazo" locked={decksLocked}>
+        <Choice label="Regla de mazo" value={f.deck_policy} onChange={(v) => set("deck_policy", v)} disabled={decksLocked}
           options={[{ v: "libre", l: "Libre" }, { v: "por_ronda", l: "Por ronda" }, { v: "fijo", l: "Fijo" }]} />
         <span className="hint"><Icon name="info" size={15} />{DECK_TEXT[f.deck_policy]}</span>
       </Card>
-      <Card title="Mazos permitidos" desc="Con lista (2 o más), cada jugador elige su mazo con un botón: sin captura y sin revisión del staff, porque todos los de la lista están aprobados. Sin lista, sube captura y el staff la revisa." locked={locked}>
-        <textarea className="inp" rows={6} disabled={locked} aria-label="Mazos permitidos, uno por línea" value={archText}
+      <Card title="Mazos permitidos" desc="Con lista (2 o más), cada jugador elige su mazo con un botón: sin captura y sin revisión del staff, porque todos los de la lista están aprobados. Sin lista, sube captura y el staff la revisa." locked={decksLocked}>
+        <textarea className="inp" rows={6} disabled={decksLocked} aria-label="Mazos permitidos, uno por línea" value={archText}
           placeholder={"Déjalo vacío para permitir cualquier mazo.\nEj.\nCharizard Entei\nSuicune Baxcalibur"}
           onChange={(e) => { setArchText(e.target.value); const list = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean); setR({ allowedArchetypes: list.length ? list : undefined }); }} />
         <span className="xs">{(f.restrictions.allowedArchetypes ?? []).length ? `${f.restrictions.allowedArchetypes!.length} mazos, uno por línea.` : "Uno por línea."}</span>
@@ -380,23 +381,29 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
       <details className="box n4 fcard fmore">
         <summary><span className="grow col" style={{ gap: 2 }}><b>Más restricciones</b><span className="sm">Sets, Pokémon ex, cartas prohibidas, rombos, promos y otra regla.</span></span><Icon name="right" size={20} /></summary>
         <div className="col" style={{ gap: 12, marginTop: 12 }}>
-          <div className="fld"><label htmlFor="sets">Sets hasta</label><input id="sets" className="inp" value={f.restrictions.upToSetName ?? ""} onChange={(e) => setR({ upToSetName: e.target.value || undefined })} placeholder="Sin límite" disabled={locked} /></div>
+          <div className="fld"><label htmlFor="sets">Sets hasta</label><input id="sets" className="inp" value={f.restrictions.upToSetName ?? ""} onChange={(e) => setR({ upToSetName: e.target.value || undefined })} placeholder="Sin límite" disabled={decksLocked} /></div>
           <div className="fld"><label htmlFor="ex">Pokémon ex</label>
-            <select id="ex" className="inp" disabled={locked} value={f.restrictions.ex?.kind ?? "permitidos"} onChange={(e) => setR({ ex: e.target.value === "permitidos" ? undefined : { kind: e.target.value, count: e.target.value === "maximo" ? 2 : undefined } })}>
+            <select id="ex" className="inp" disabled={decksLocked} value={f.restrictions.ex?.kind ?? "permitidos"} onChange={(e) => setR({ ex: e.target.value === "permitidos" ? undefined : { kind: e.target.value, count: e.target.value === "maximo" ? 2 : undefined } })}>
               <option value="permitidos">Permitidos</option><option value="sin_mega">Sin Mega ex</option><option value="prohibidos">Prohibidos</option><option value="solo_ex">Solo ex</option><option value="maximo">Máximo por mazo</option>
             </select>
           </div>
-          {f.restrictions.ex?.kind === "maximo" && <div className="fld"><label htmlFor="exm">Máximo de ex</label><NumInput id="exm" className="inp" min={1} max={20} value={f.restrictions.ex.count ?? 2} onValue={(n) => setR({ ex: { kind: "maximo", count: n } })} disabled={locked} /></div>}
-          <div className="fld"><label htmlFor="ban">Cartas prohibidas (separadas por coma)</label><input id="ban" className="inp" disabled={locked} value={(f.restrictions.bannedCards ?? []).join(", ")} onChange={(e) => setR({ bannedCards: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></div>
+          {f.restrictions.ex?.kind === "maximo" && <div className="fld"><label htmlFor="exm">Máximo de ex</label><NumInput id="exm" className="inp" min={1} max={20} value={f.restrictions.ex.count ?? 2} onValue={(n) => setR({ ex: { kind: "maximo", count: n } })} disabled={decksLocked} /></div>}
+          <div className="fld"><label htmlFor="ban">Cartas prohibidas (separadas por coma)</label><input id="ban" className="inp" disabled={decksLocked} value={(f.restrictions.bannedCards ?? []).join(", ")} onChange={(e) => setR({ bannedCards: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></div>
           <div className="row wrap" style={{ gap: 16 }}>
             {([["onlyDiamondRarity", "Solo rareza de rombos"], ["noPromos", "Sin promos"]] as const).map(([k, l]) => (
-              <label key={k} className="check"><input type="checkbox" disabled={locked} checked={!!f.restrictions[k]} onChange={(e) => setR({ [k]: e.target.checked || undefined })} /><span className="cb">{f.restrictions[k] && <Icon name="check" size={16} weight={3} />}</span><span>{l}</span></label>
+              <label key={k} className="check"><input type="checkbox" disabled={decksLocked} checked={!!f.restrictions[k]} onChange={(e) => setR({ [k]: e.target.checked || undefined })} /><span className="cb">{f.restrictions[k] && <Icon name="check" size={16} weight={3} />}</span><span>{l}</span></label>
             ))}
           </div>
-          <div className="fld"><label htmlFor="free">Otra regla (la revisa el juez)</label><input id="free" className="inp" disabled={locked} value={f.restrictions.freeText ?? ""} maxLength={140} onChange={(e) => setR({ freeText: e.target.value || undefined })} /></div>
+          <div className="fld"><label htmlFor="free">Otra regla (la revisa el juez)</label><input id="free" className="inp" disabled={decksLocked} value={f.restrictions.freeText ?? ""} maxLength={140} onChange={(e) => setR({ freeText: e.target.value || undefined })} /></div>
         </div>
       </details>
-      {f.deck_policy === "libre" && ruleItems.some((r) => r.title.startsWith("Mazo por ronda")) && <span className="hint"><Icon name="info" size={15} />Con restricciones, el mazo libre sube a “por ronda” para poder revisarlo.</span>}
+      {f.deck_policy === "libre" && Object.keys(f.restrictions).some((k) => k !== "reportOnly" && (f.restrictions as Record<string, unknown>)[k] !== undefined) && (
+        <div className="box n4 col" style={{ gap: 8 }}>
+          <Toggle checked={!!f.restrictions.reportOnly} onChange={(v) => setR({ reportOnly: v || undefined })}
+            label="Sin registro de mazo" desc="Nadie sube captura. Si alguien rompe una restricción, su rival lo reporta con Llamar juez y el staff lo expulsa." />
+          {!f.restrictions.reportOnly && <span className="hint"><Icon name="info" size={15} />Con restricciones, el mazo libre sube a “por ronda”: cada jugador sube captura antes de cada ronda y el staff la revisa.</span>}
+        </div>
+      )}
     </>
   );
 

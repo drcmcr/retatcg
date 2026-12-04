@@ -14,12 +14,16 @@ type T = {
 
 export const bestOfText = (bo: number) => (bo === 3 ? "al mejor de 3: gana quien gane 2 partidas" : "una sola partida");
 
-/** Regla de mazo efectiva: con restricciones, el mazo libre se declara por ronda. */
+/** ¿Mazo libre sin registro? Las restricciones se respetan por honor y las faltas se reportan al juez. */
+export const reportOnly = (r: Record<string, unknown> | null | undefined) => !!(r as { reportOnly?: boolean } | null)?.reportOnly;
+
+/** Regla de mazo efectiva: con restricciones, el mazo libre se declara por ronda (salvo "sin registro"). */
 export function effectiveDeckPolicy(t: Pick<T, "deck_policy" | "restrictions">): string {
-  return t.deck_policy === "libre" && describeRestrictions(t.restrictions).length ? "por_ronda" : t.deck_policy;
+  return t.deck_policy === "libre" && describeRestrictions(t.restrictions).length && !reportOnly(t.restrictions) ? "por_ronda" : t.deck_policy;
 }
 
-export function deckRuleText(policy: string, pick = false): string {
+export function deckRuleText(policy: string, pick = false, honor = false): string {
+  if (honor && policy === "libre") return "Mazo libre: no lo registras. Respeta las restricciones: si tu rival usa una carta prohibida, repórtalo con Llamar juez y se le expulsa del torneo.";
   if (pick && policy === "fijo") return "Un solo mazo para todo el torneo: lo eliges de la lista al inscribirte, con un botón. No subes captura.";
   if (pick && policy === "por_ronda") return "Antes de cada ronda eliges tu mazo de la lista con un botón. No subes captura ni esperas revisión: todos los de la lista están aprobados.";
   if (policy === "fijo") return "Un solo mazo para todo el torneo: lo declaras al inscribirte y no se cambia.";
@@ -44,7 +48,7 @@ export function tournamentRules(t: T): RuleItem[] {
   const third = thirdPlaceRule(t);
   if (third) out.push(third);
   const policy = effectiveDeckPolicy(t);
-  out.push({ icon: "card", title: policy === "fijo" ? "Mazo fijo" : policy === "por_ronda" ? "Mazo por ronda" : "Mazo libre", text: deckRuleText(policy, declaresByPick(t.restrictions)) });
+  out.push({ icon: "card", title: policy === "fijo" ? "Mazo fijo" : policy === "por_ronda" ? "Mazo por ronda" : "Mazo libre", text: deckRuleText(policy, declaresByPick(t.restrictions), reportOnly(t.restrictions)) });
   const list = allowedArchetypes(t.restrictions);
   if (list.length) out.push({ icon: "filter", title: `Solo ${list.length} mazos permitidos`, text: list.join(" · ") });
   const other = describeRestrictions(t.restrictions).filter((r) => !r.startsWith(ARCH_RULE));
