@@ -597,3 +597,11 @@ a.prize-ph:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; 
 .badge svg { display: block; }
 /* Código de invitación: grande y en monoespaciada, fácil de dictar. */
 .invite-code { font-family: var(--f-mono); font-weight: 500; font-size: 34px; letter-spacing: 0.18em; color: var(--lime); line-height: 1; }
+
+/* Ventana de recompensas: centrada, por encima de la barra inferior. */
+.sheet-back.mid { align-items: center; padding: 16px; z-index: 60; }
+.rewards { width: 100%; max-width: 420px; gap: 12px; max-height: 90dvh; overflow-y: auto; }
+.rewards { position: relative; }
+.rewards:focus { outline: none; }
+.rewards-x { position: absolute; top: 8px; right: 8px; }
+.rw-item { gap: 10px; padding: 8px 10px; }

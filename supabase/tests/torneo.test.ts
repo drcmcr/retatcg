@@ -1115,3 +1115,34 @@ describe("invita amigos", () => {
     await expect(as(org2, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Mala", category: "casual", format: "swiss", swiss_rounds: 1, priority_hours: 12 })})`)).rejects.toThrow();
   });
 });
+
+describe("ventana de recompensas", () => {
+  it("muestra una vez el resultado, las medallas y la insignia, y siempre avisa", async () => {
+    const org = await newUser("org_premia");
+    await sql`insert into public.platform_roles (user_id, role) values (${org}, 'organizer')`;
+    const x = await newUser("jugador_x");
+    const y = await newUser("jugador_y");
+    expect((await as(x, (tx) => tx`select public.my_unseen_rewards() as r`))[0]!.r).toBeNull();
+    const t = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Ventana", category: "casual", format: "swiss", swiss_rounds: 1, starts_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+    })}) as id`))[0]!.id;
+    await as(org, (tx) => tx`select public.publish_tournament(${t})`);
+    for (const p of [x, y]) {
+      await as(p, (tx) => tx`select public.register(${t})`);
+      await as(p, (tx) => tx`select public.checkin(${t})`);
+    }
+    await startTournament(sql, t, org);
+    await playRound(t, () => "a");
+    await nextRound(sql, t, org);
+
+    const r = (await as(x, (tx) => tx`select public.my_unseen_rewards() as r`))[0]!.r;
+    expect(r.result).toMatchObject({ tournament_id: t, name: "Copa Ventana", players: 2 });
+    expect(r.badges).toEqual([{ badge: "pionero", tournament_id: t }]);
+    expect((await as(x, (tx) => tx`select public.my_tournament_badges(${t}) as b`))[0]!.b).toEqual(["pionero"]);
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${x} and title = 'Nueva insignia: Pionero'`)[0]!.n).toBe(1);
+    await as(x, (tx) => tx`select public.mark_rewards_seen()`);
+    expect((await as(x, (tx) => tx`select public.my_unseen_rewards() as r`))[0]!.r).toBeNull();
+    // Cerrar la ventana de uno no la cierra para el otro.
+    expect((await as(y, (tx) => tx`select public.my_unseen_rewards() as r`))[0]!.r).not.toBeNull();
+  });
+});

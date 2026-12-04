@@ -2,6 +2,8 @@
 import Link from "@/components/Link";
 import { useState } from "react";
 import { HunterCard, type CardData } from "@/components/HunterCard";
+import { BADGE_INFO, type BadgeCode } from "@reta/torneo";
+import { Badge } from "@/components/Badge";
 import { Medal } from "@/components/Medal";
 import { Burst, CountUp } from "@/components/Motion";
 import { CATEGORY, MEDAL_INFO, type MedalCode } from "@/lib/game";
@@ -9,7 +11,7 @@ import { fmtNum } from "@/lib/format";
 
 type Props = {
   tournament: { name: string; code: string; top: number; category: string };
-  result: { placement: number; wins: number; losses: number; draws: number; prDelta: number; newMedals: string[]; players: number };
+  result: { placement: number; wins: number; losses: number; draws: number; prDelta: number; newMedals: string[]; players: number; badges: string[] };
   breakdown: { wins?: number; losses?: number; draws?: number; unplayed?: number; rondasSinJugar?: number; placementBonus?: number; multiplier?: number; eligible?: boolean; reason?: string };
   pr: { before: number; now: number };
   rank: { beforeName: string; nowName: string; up: boolean };
@@ -17,7 +19,7 @@ type Props = {
 };
 
 export function ResultSteps(p: Props) {
-  const hasThird = p.rank.up || p.result.newMedals.length > 0;
+  const hasThird = p.rank.up || p.result.newMedals.length > 0 || p.result.badges.length > 0;
   const total = hasThird ? 3 : 2;
   const [step, setStep] = useState(1);
   const r = p.result;
@@ -60,13 +62,19 @@ export function ResultSteps(p: Props) {
       )}
       {step === 3 && (
         <div className="panel n6 col fade-in" style={{ flex: 1, justifyContent: "center", gap: 12, textAlign: "center" }}>
-          <span className="px20 lime m-stamp" style={{ fontSize: 40, lineHeight: 1 }}>{p.rank.up ? "¡A la caza!" : "¡Medalla nueva!"}</span>
+          <span className="px20 lime m-stamp" style={{ fontSize: 40, lineHeight: 1 }}>{p.rank.up ? "¡A la caza!" : p.result.newMedals.length ? "¡Medalla nueva!" : "¡Insignia nueva!"}</span>
           {p.rank.up && <span className="sm">Subiste a {p.rank.nowName}</span>}
           <div className="m-rise" style={{ textAlign: "left", "--i": 3 } as React.CSSProperties}><HunterCard d={p.card} /></div>
           {r.newMedals.map((m) => (
             <div key={m} className="box n4 row" style={{ textAlign: "left" }}>
               <Medal code={m as MedalCode} size={44} state="new" />
               <div className="col" style={{ gap: 0 }}><b className="px lime" style={{ fontSize: 20 }}>Medalla {MEDAL_INFO[m as MedalCode].name}</b><span className="xs">Desbloqueaste un título nuevo</span></div>
+            </div>
+          ))}
+          {r.badges.map((b) => (
+            <div key={b} className="box n4 row" style={{ textAlign: "left" }}>
+              <Badge code={b as BadgeCode} size={44} />
+              <div className="col" style={{ gap: 0 }}><b className="px lime" style={{ fontSize: 20 }}>Insignia {BADGE_INFO[b as BadgeCode].name}</b><span className="xs">{BADGE_INFO[b as BadgeCode].how}</span></div>
             </div>
           ))}
         </div>

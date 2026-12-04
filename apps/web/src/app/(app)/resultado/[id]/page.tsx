@@ -18,6 +18,7 @@ export default async function Resultado({ params }: { params: Promise<{ id: stri
   const { data: r } = await supabase.from("results").select("*").eq("tournament_id", id).eq("user_id", me.id).maybeSingle();
   if (!r) notFound();
   const { count: prizes } = await supabase.from("prize_awards").select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("user_id", me.id);
+  const { data: badges } = await supabase.rpc("my_tournament_badges", { p_tournament: id });
   const { count } = await supabase.from("results").select("registration_id", { count: "exact", head: true }).eq("tournament_id", id);
   const before = Math.max(0, me.pr - r.pr_delta);
   const rankBefore = rankFromPR(before);
@@ -28,7 +29,7 @@ export default async function Resultado({ params }: { params: Promise<{ id: stri
       {!!prizes && <Link href="/premios" className="banner n4" style={{ background: "var(--lime)", color: "var(--bg)" }}><Icon name="gift" size={20} />Ganaste premio: elígelo y sigue su entrega</Link>}
       <ResultSteps
         tournament={{ name: t.name, code: t.code, top: t.top_cut, category: t.category }}
-        result={{ placement: r.placement, wins: r.wins, losses: r.losses, draws: r.draws, prDelta: r.pr_delta, newMedals: r.new_medals, players: count ?? 0 }}
+        result={{ placement: r.placement, wins: r.wins, losses: r.losses, draws: r.draws, prDelta: r.pr_delta, newMedals: r.new_medals, players: count ?? 0, badges: (badges ?? []) as string[] }}
         breakdown={b}
         pr={{ before, now: me.pr }}
         rank={{ beforeName: `${rankBefore.name} ${rankBefore.division}`, nowName: `${rankNow.name} ${rankNow.division}`, up: rankNow.index > rankBefore.index || (rankNow.index === rankBefore.index && rankNow.division !== rankBefore.division && r.pr_delta > 0) }}
