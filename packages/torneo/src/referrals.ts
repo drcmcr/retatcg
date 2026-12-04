@@ -75,6 +75,13 @@ export function eventEditions<T extends { placement: number }>(finishers: readon
   return sorted.map((f, i) => ({ ...f, edition: i + 1, total: sorted.length }));
 }
 
+/** Versión de la insignia exclusiva: premium para los mejores lugares (top 4 por defecto), básica para los demás. */
+export type EventTier = "premium" | "base";
+export const EVENT_PREMIUM_TOP = 4;
+export function eventTier(placement: number, premiumTop = EVENT_PREMIUM_TOP): EventTier {
+  return placement <= premiumTop ? "premium" : "base";
+}
+
 /** "Nº 001 de 014": tres cifras para que se vea como edición numerada. */
 export function editionLabel(edition: number, total: number): string {
   const pad = (n: number) => String(n).padStart(3, "0");

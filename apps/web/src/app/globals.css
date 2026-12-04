@@ -606,7 +606,7 @@ a.prize-ph:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; 
 .rewards-x { position: absolute; top: 8px; right: 8px; }
 .rw-item { gap: 10px; padding: 8px 10px; }
 /* Insignia exclusiva de torneo: boleto con foil holográfico (ruta A, sin lima junto a violeta). */
-.ev-foil { position: relative; overflow: hidden; display: grid; place-items: center; background: linear-gradient(115deg, #AAFF01 0%, #01EEFE 30%, #9A78FF 55%, #01EEFE 78%, #AAFF01 100%); background-size: 260% 260%; }
+.ev-foil { position: relative; overflow: hidden; display: grid; place-items: center; background: linear-gradient(115deg, #AAFF01 0%, #01EEFE 30%, #9A78FF 55%, #01EEFE 78%, #AAFF01 100%); background-size: 160% 160%; }
 .ev-foil::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,0) 0 10px, rgba(255,255,255,.22) 10px 12px); mix-blend-mode: soft-light; pointer-events: none; }
 :root[data-motion=full] .ev-foil { animation: ev-foil 6s linear infinite; }
 @keyframes ev-foil { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
@@ -616,6 +616,11 @@ a.prize-ph:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; 
 .ev-ticket.on-surface .ev-ticket-r { background: var(--surface); }
 .ev-num { font-family: var(--f-mono); font-weight: 500; color: var(--lime); font-size: 20px; }
 .ev-num small { color: var(--ink-2); font-size: 13px; }
+/* Versión básica: sin foil, fondo oscuro con la cumbre en cian. La premium (top) es holográfica y animada. */
+.ev-foil.base { background: #121218; box-shadow: inset 0 0 0 2px #01EEFE; animation: none !important; }
+.ev-foil.base::after { display: none; }
+.ev-ticket .ev-foil.base { border-right-color: #01EEFE; }
+.ev-tier { font: 400 13px/1 var(--f-px); text-transform: uppercase; letter-spacing: .05em; color: var(--bg); background: var(--lime); padding: 3px 6px; }
 .ev-mini { flex: none; display: inline-grid; place-items: center; clip-path: polygon(0 0, 100% 0, 100% 35%, calc(100% - 4px) 35%, calc(100% - 4px) 65%, 100% 65%, 100% 100%, 0 100%, 0 65%, 4px 65%, 4px 35%, 0 35%); }
 .ev-coin-card { display: flex; align-items: center; gap: 14px; background: var(--card); padding: 12px 16px; }
 .ev-coin-card.on-surface { background: var(--surface); }

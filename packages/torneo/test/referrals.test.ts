@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BADGES, BADGE_INFO, EVENT_DESIGNS, INVITE_ALPHABET, PRIORITY_MIN_ACTIVE, editionLabel, eventEditions, finishedTournament, hasPriority,
+  BADGES, BADGE_INFO, EVENT_DESIGNS, eventTier, INVITE_ALPHABET, PRIORITY_MIN_ACTIVE, editionLabel, eventEditions, finishedTournament, hasPriority,
   nextRecruiterTier, normalizeInviteCode, priorityEndsAt, recruiterBadges,
 } from "../src";
 
@@ -40,6 +40,11 @@ describe("invitaciones", () => {
     const e = eventEditions([{ u: "c", placement: 5 }, { u: "a", placement: 1 }, { u: "b", placement: 3 }]);
     expect(e.map((x) => [x.u, x.edition, x.total])).toEqual([["a", 1, 3], ["b", 2, 3], ["c", 3, 3]]);
     expect(editionLabel(1, 14)).toBe("Nº 001 de 014");
+  });
+
+  it("versión premium de la insignia para el top 4", () => {
+    expect([1, 4, 5, 14].map((p) => eventTier(p))).toEqual(["premium", "premium", "base", "base"]);
+    expect(eventTier(8, 8)).toBe("premium");
   });
 
   it("inscripción prioritaria con 2 amigos activos", () => {

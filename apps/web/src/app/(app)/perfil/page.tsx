@@ -16,7 +16,7 @@ export default async function Perfil() {
   const supabase = await supabaseServer();
   const [h, pos, badges, events] = await Promise.all([history(me.id, 200), me.season ? leaderboardPosition(me.id, me.season.id, me.pr) : Promise.resolve(undefined),
     supabase.rpc("user_badges", { p_user: me.id }).then((r) => (r.data ?? []) as string[]),
-    supabase.from("event_badges").select("name,subtitle,edition,total,tournament_id,design").eq("user_id", me.id).order("earned_at", { ascending: false }).then((r) => (r.data ?? []) as (EventBadge & { tournament_id: string })[])]);
+    supabase.from("event_badges").select("name,subtitle,edition,total,tournament_id,design,tier").eq("user_id", me.id).order("earned_at", { ascending: false }).then((r) => (r.data ?? []) as (EventBadge & { tournament_id: string })[])]);
   const w = h.reduce((s, r) => s + r.wins, 0), l = h.reduce((s, r) => s + r.losses, 0), d = h.reduce((s, r) => s + r.draws, 0);
   const best = h.length ? Math.min(...h.map((r) => r.placement)) : null;
   return (

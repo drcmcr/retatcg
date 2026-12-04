@@ -540,7 +540,13 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
                     <input id="evn" className="inp" maxLength={22} value={f.event_badge.name} onChange={(e) => set("event_badge", { ...f.event_badge!, name: e.target.value })} placeholder="Ej. Copa Pioneros" /></div>
                   <div className="fld"><label htmlFor="evs">Subtítulo (opcional)</label>
                     <input id="evs" className="inp" maxLength={32} value={f.event_badge.subtitle} onChange={(e) => set("event_badge", { ...f.event_badge!, subtitle: e.target.value })} placeholder="Ej. Reta Uno · diciembre 2026" /></div>
-                  <EventTicket b={{ name: f.event_badge.name || "Nombre", subtitle: f.event_badge.subtitle || null, design: f.event_badge.design }} preview surface />
+                  <EventTicket b={{ name: f.event_badge.name || "Nombre", subtitle: f.event_badge.subtitle || null, design: f.event_badge.design, tier: "premium" }} preview surface />
+                  {f.event_badge.design !== "fundador" && (
+                    <div className="row" style={{ gap: 10 }}>
+                      <EventTile b={{ name: f.event_badge.name, design: f.event_badge.design, tier: "premium" }} size={24} /><span className="xs">Top 4: premium</span>
+                      <EventTile b={{ name: f.event_badge.name, design: f.event_badge.design, tier: "base" }} size={24} /><span className="xs">Los demás: básica</span>
+                    </div>
+                  )}
                 </>
               )}
             </>

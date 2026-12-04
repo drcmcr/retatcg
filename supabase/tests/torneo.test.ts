@@ -1142,12 +1142,19 @@ describe("ventana de recompensas", () => {
     // Insignia exclusiva: una por jugador que terminó, numerada por lugar final.
     expect(r.events).toHaveLength(1);
     expect(r.events[0]).toMatchObject({ name: "Copa Ventana", subtitle: "Prueba · dic 2026", total: 2, design: "cumbre", tournament_id: t });
+    // Editar guarda la insignia y la prioridad.
+    const t3 = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Edita", category: "casual", format: "swiss", swiss_rounds: 1 })}) as id`))[0]!.id;
+    await as(org, (tx) => tx`select public.update_tournament(${t3}, ${sql.json({ priority_hours: 24, event_badge: { name: "Copa Edita", design: "fundador", premium_top: 2 } })})`);
+    const [t3row] = await sql`select priority_hours, event_badge from public.tournaments where id = ${t3}`;
+    expect(t3row).toMatchObject({ priority_hours: 24, event_badge: { name: "Copa Edita", design: "fundador", premium_top: 2 } });
+    await sql`delete from public.tournaments where id = ${t3}`;
     // Cada diseño es de un solo torneo.
     await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Copia", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "Otra", design: "cumbre" } })})`)).rejects.toThrow(/ya es de otro torneo/);
     await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Sin", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "Otra" } })})`)).rejects.toThrow(/Elige un diseño/);
     const eds = await sql`select e.edition, x.placement from public.event_badges e join public.results x on x.user_id = e.user_id and x.tournament_id = e.tournament_id where e.tournament_id = ${t} order by e.edition`;
     expect(eds.map((e) => [e.edition, e.placement])).toEqual([[1, 1], [2, 2]]);
-    expect((await sql`select count(*)::int n from public.notifications where user_id = ${x} and title = 'Insignia exclusiva: Copa Ventana'`)[0]!.n).toBe(1);
+    expect((await sql`select tier from public.event_badges where tournament_id = ${t} order by edition`).map((e) => e.tier)).toEqual(["premium", "premium"]);
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${x} and title = 'Insignia exclusiva premium: Copa Ventana'`)[0]!.n).toBe(1);
     // Nombre de insignia con groserías o muy largo: no se acepta.
     await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Mala", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "x".repeat(30), design: "fundador" } })})`)).rejects.toThrow(/3 a 22/);
     await as(x, (tx) => tx`select public.mark_rewards_seen()`);

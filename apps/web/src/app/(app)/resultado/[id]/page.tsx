@@ -19,7 +19,7 @@ export default async function Resultado({ params }: { params: Promise<{ id: stri
   if (!r) notFound();
   const { count: prizes } = await supabase.from("prize_awards").select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("user_id", me.id);
   const { data: badges } = await supabase.rpc("my_tournament_badges", { p_tournament: id });
-  const { data: event } = await supabase.from("event_badges").select("name,subtitle,edition,total,design").eq("tournament_id", id).eq("user_id", me.id).maybeSingle();
+  const { data: event } = await supabase.from("event_badges").select("name,subtitle,edition,total,design,tier").eq("tournament_id", id).eq("user_id", me.id).maybeSingle();
   const { count } = await supabase.from("results").select("registration_id", { count: "exact", head: true }).eq("tournament_id", id);
   const before = Math.max(0, me.pr - r.pr_delta);
   const rankBefore = rankFromPR(before);

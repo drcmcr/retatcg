@@ -26,7 +26,7 @@ export default async function Inicio() {
       .in("status", ["registered", "checked_in", "waitlist"])
       .in("tournament.status", ["registration", "running"])
       .order("created_at", { ascending: false }),
-    supabase.from("event_badges").select("name,subtitle,edition,total,design").eq("user_id", me.id).order("earned_at", { ascending: false }),
+    supabase.from("event_badges").select("name,subtitle,edition,total,design,tier").eq("user_id", me.id).order("earned_at", { ascending: false }),
   ]);
   const mine = (regs ?? []) as unknown as { status: string; tournament: { id: string; code: string; name: string; status: string; starts_at: string; pace: { kind: string }; current_round: number } }[];
   const seasonDays = me.season ? daysUntil(me.season.endsAt) : 0;

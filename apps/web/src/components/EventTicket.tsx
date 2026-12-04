@@ -4,10 +4,12 @@
 import type { EventDesign } from "@reta/torneo";
 import { COIN_D, EVENT_D } from "@/lib/badges";
 
-export type EventBadge = { name: string; subtitle?: string | null; edition?: number; total?: number; design?: EventDesign | string | null };
+export type EventBadge = { name: string; subtitle?: string | null; edition?: number; total?: number; design?: EventDesign | string | null; tier?: "premium" | "base" | string | null };
 
 const pad = (n: number) => String(n).padStart(3, "0");
-const label = (b: EventBadge) => `Insignia exclusiva ${b.name}${b.edition && b.total ? `, edición ${b.edition} de ${b.total}` : ""}`;
+const label = (b: EventBadge) => `Insignia exclusiva ${b.name}${b.tier === "base" ? "" : " premium"}${b.edition && b.total ? `, edición ${b.edition} de ${b.total}` : ""}`;
+/** Sin versión (vista previa) se muestra la premium. */
+const foil = (b: EventBadge) => `ev-foil${b.tier === "base" ? " base" : ""}`;
 
 /** Diseños disponibles para el formulario. */
 export const EVENT_DESIGN_INFO: Record<EventDesign, { name: string; desc: string }> = {
@@ -53,11 +55,14 @@ export function EventTicket({ b, surface, preview }: { b: EventBadge; surface?: 
   }
   return (
     <div className={`ev-ticket${surface ? " on-surface" : ""}`} role="img" aria-label={label(b)}>
-      <div className="ev-foil" aria-hidden="true">
-        <svg width={72} height={60} viewBox="0 0 24 20" shapeRendering="crispEdges"><path fill="#0E0E12" d={EVENT_D} /></svg>
+      <div className={foil(b)} aria-hidden="true">
+        <svg width={72} height={60} viewBox="0 0 24 20" shapeRendering="crispEdges"><path fill={b.tier === "base" ? "#01EEFE" : "#0E0E12"} d={EVENT_D} /></svg>
       </div>
       <div className="ev-ticket-r" aria-hidden="true">
-        <span className="px20" style={{ fontSize: 24, lineHeight: 1, color: "var(--ink)" }}>{b.name}</span>
+        <span className="row" style={{ gap: 8, alignItems: "center" }}>
+          <span className="px20" style={{ fontSize: 24, lineHeight: 1, color: "var(--ink)" }}>{b.name}</span>
+          {b.tier !== "base" && <span className="ev-tier">Premium</span>}
+        </span>
         {b.subtitle && <span className="xs">{b.subtitle}</span>}
         <Numbering b={b} preview={preview} />
       </div>
@@ -69,8 +74,8 @@ export function EventTicket({ b, surface, preview }: { b: EventBadge; surface?: 
 export function EventTile({ b, size = 30 }: { b: EventBadge; size?: number }) {
   if (b.design === "fundador") return <span role="img" aria-label={label(b)} style={{ display: "inline-grid", flex: "none" }}><Coin s={size + 4} /></span>;
   return (
-    <span className="ev-foil ev-mini" style={{ height: size, width: Math.round(size * 1.5) }} role="img" aria-label={label(b)}>
-      <svg width={Math.round(size * 0.86)} height={Math.round(size * 0.72)} viewBox="0 0 24 20" shapeRendering="crispEdges" aria-hidden="true"><path fill="#0E0E12" d={EVENT_D} /></svg>
+    <span className={`${foil(b)} ev-mini`} style={{ height: size, width: Math.round(size * 1.5) }} role="img" aria-label={label(b)}>
+      <svg width={Math.round(size * 0.86)} height={Math.round(size * 0.72)} viewBox="0 0 24 20" shapeRendering="crispEdges" aria-hidden="true"><path fill={b.tier === "base" ? "#01EEFE" : "#0E0E12"} d={EVENT_D} /></svg>
     </span>
   );
 }

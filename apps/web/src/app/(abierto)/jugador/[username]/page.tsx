@@ -42,7 +42,7 @@ export default async function Jugador({ params }: { params: Promise<{ username: 
     }
   }
   const badges = hidden ? [] : (((await supabase.rpc("user_badges", { p_user: p.id })).data ?? []) as string[]);
-  const events = hidden ? [] : (((await supabase.from("event_badges").select("name,subtitle,edition,total,tournament_id,design").eq("user_id", p.id).order("earned_at", { ascending: false })).data ?? []) as (EventBadge & { tournament_id: string })[]);
+  const events = hidden ? [] : (((await supabase.from("event_badges").select("name,subtitle,edition,total,tournament_id,design,tier").eq("user_id", p.id).order("earned_at", { ascending: false })).data ?? []) as (EventBadge & { tournament_id: string })[]);
   const w = h.reduce((s, r) => s + r.wins, 0), l = h.reduce((s, r) => s + r.losses, 0), d = h.reduce((s, r) => s + r.draws, 0);
   return (
     <main className="screen">
