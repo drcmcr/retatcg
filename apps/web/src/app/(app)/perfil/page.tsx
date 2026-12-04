@@ -1,16 +1,20 @@
 import Link from "@/components/Link";
+import { BadgeRow } from "@/components/Badge";
 import { HunterCard } from "@/components/HunterCard";
 import { Icon } from "@/components/Icon";
 import { Stat } from "@/components/ui";
 import { requireMe } from "@/lib/auth";
 import { ordinal } from "@/lib/format";
 import { history, leaderboardPosition } from "@/lib/profile";
+import { supabaseServer } from "@/lib/supabase/server";
 
 export const metadata = { title: "Mi perfil" };
 
 export default async function Perfil() {
   const me = await requireMe("/perfil");
-  const [h, pos] = await Promise.all([history(me.id, 200), me.season ? leaderboardPosition(me.id, me.season.id, me.pr) : Promise.resolve(undefined)]);
+  const supabase = await supabaseServer();
+  const [h, pos, badges] = await Promise.all([history(me.id, 200), me.season ? leaderboardPosition(me.id, me.season.id, me.pr) : Promise.resolve(undefined),
+    supabase.rpc("user_badges", { p_user: me.id }).then((r) => (r.data ?? []) as string[])]);
   const w = h.reduce((s, r) => s + r.wins, 0), l = h.reduce((s, r) => s + r.losses, 0), d = h.reduce((s, r) => s + r.draws, 0);
   const best = h.length ? Math.min(...h.map((r) => r.placement)) : null;
   return (
@@ -27,6 +31,12 @@ export default async function Perfil() {
         <Stat value={`${w}-${l}-${d}`} label="Récord" />
         <Stat value={best ? ordinal(best) : "—"} label="Mejor" tone="lime" />
       </div>
+      <BadgeRow owned={badges} />
+      <Link href="/invitar" className="li n4" style={{ boxShadow: "inset 3px 0 0 var(--lime)" }}>
+        <span className="avatar n4" style={{ background: "var(--lime)", color: "var(--bg)" }}><Icon name="users" /></span>
+        <span className="grow"><span className="ttl">Invita amigos</span><span className="xs">Gana insignias e inscríbete antes en torneos</span></span>
+        <Icon name="right" size={20} />
+      </Link>
       {(me.isOrganizer || me.roles.length > 0) && (
         <Link href="/staff" className="btn v n4"><Icon name="shield" size={20} />Panel del staff</Link>
       )}

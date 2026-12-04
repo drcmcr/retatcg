@@ -181,7 +181,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
     const base: Record<string, unknown> = {
       name: f.name, club: f.club, swiss_rounds: f.swiss_rounds, top_cut: f.top_cut,
       pace, starts_at: startsAt.toISOString(), checkin_minutes: f.checkin_minutes, capacity: f.capacity, min_rank: f.min_rank,
-      prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, confirm_minutes: f.confirm_minutes, invite_only: f.invite_only,
+      prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, confirm_minutes: f.confirm_minutes, invite_only: f.invite_only, priority_hours: f.invite_only ? 0 : f.priority_hours ?? 0,
       prize_hours: f.prize_hours, auto_advance: f.auto_advance, noshow_minutes: f.noshow_minutes,
       ...(f.format === "groups" ? { group_count: f.group_count, group_advance: f.group_advance } : {}),
       prize_list: f.prize_list.filter((x) => x.detail.trim()).map(({ optionsText, ...x }) => {
@@ -439,6 +439,14 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
       </Card>
       <Card title="Acceso">
         <Toggle checked={f.invite_only} onChange={(v) => set("invite_only", v)} label="Solo con invitación" desc="No aparece en la lista de torneos; entra quien tenga el código o el QR." />
+        {!f.invite_only && (
+          <>
+            <span className="lbl">Inscripción prioritaria</span>
+            <Choice label="Inscripción prioritaria" value={f.priority_hours ?? 0} onChange={(v) => set("priority_hours", v)} cols={3}
+              options={[{ v: 0, l: "Sin prioridad" }, { v: 24, l: "24 horas" }, { v: 48, l: "48 horas" }]} />
+            <span className="xs">Al publicar, solo quien invitó a 2 amigos que ya jugaron puede inscribirse durante ese tiempo; después abre para todos. Úsalo cuando esperes que el cupo se llene.</span>
+          </>
+        )}
         <span className="lbl">Rango mínimo</span>
         <Choice label="Rango mínimo" value={f.min_rank} onChange={(v) => set("min_rank", v)} cols={3}
           options={RANK_NAMES.slice(0, 6).map((r, i) => ({ v: i, l: i === 0 ? "Ninguno" : r }))} />
@@ -583,7 +591,7 @@ export function TournamentForm({ initial, id, locked, superadmin, templates = []
     `${f.format === "single_elim" ? "Eliminación" : f.format === "groups" ? `${f.group_count} grupos · pasan ${f.group_advance}` : `Suizo ${f.swiss_rounds} rondas`}${f.format === "swiss_topcut" ? ` · Top ${f.top_cut}` : ""} · ${f.pace === "en_vivo" ? "En vivo" : f.pace === "jornadas" ? "Jornadas" : "Ventana"}`,
     `${f.deck_policy === "fijo" ? "Fijo" : f.deck_policy === "por_ronda" ? "Por ronda" : "Libre"}${(f.restrictions.allowedArchetypes ?? []).length ? ` · ${f.restrictions.allowedArchetypes!.length} mazos permitidos` : ""}`,
     live ? `Check-in ${f.checkin_minutes} min · Llegada ${f.noshow_minutes ? `${f.noshow_minutes} min` : "juez"} · Avance ${f.auto_advance ? "automático" : "manual"}` : "Confirmación del rival",
-    `${f.capacity} lugares · ${f.invite_only ? "Con invitación" : "Abierto"} · ${f.prize_list.length} premios`,
+    `${f.capacity} lugares · ${f.invite_only ? "Con invitación" : "Abierto"}${!f.invite_only && f.priority_hours ? ` · prioridad ${f.priority_hours} h` : ""} · ${f.prize_list.length} premios`,
   ];
   const lockedSec = [false, false, !!locked, false, false];
   return (

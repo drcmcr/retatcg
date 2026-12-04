@@ -48,6 +48,10 @@ export default async function Torneo({ params, searchParams }: { params: Promise
   const rest = describeRestrictions(t.restrictions);
   const effPolicy = t.deck_policy === "libre" && rest.length ? "por_ronda" : t.deck_policy;
   const ruleItems = tournamentRules(t);
+  // Inscripción prioritaria en curso (para avisar antes de que alguien intente inscribirse).
+  const priorityEnd = t.status === "registration" && !t.invite_only && t.priority_hours > 0 && t.registration_opened_at
+    ? new Date(new Date(t.registration_opened_at).getTime() + t.priority_hours * 3_600_000) : null;
+  const priorityUntil = priorityEnd && priorityEnd.getTime() > Date.now() ? priorityEnd.toISOString() : null;
   const myMatch = mine ? matches.filter((m) => m.a === mine.id || m.b === mine.id).at(-1) : undefined;
   // Mi mazo declarado (el más reciente) con su captura, para verlo aquí mismo.
   let myDeck: { round: number; archetype: string; status: string; img: string | null } | null = null;
@@ -241,6 +245,13 @@ export default async function Torneo({ params, searchParams }: { params: Promise
 
       {!preview && mine && ["registered", "checked_in", "waitlist"].includes(mine.status) && ["registration", "running"].includes(t.status) && <PushNudge />}
 
+      {priorityUntil && !mine && (
+        <div className="box n4 col" style={{ gap: 6, boxShadow: "inset 3px 0 0 var(--cyan)" }}>
+          <span className="row" style={{ gap: 8 }}><Icon name="clock" size={18} className="cyan" /><b style={{ color: "var(--ink)" }}>Inscripción prioritaria hasta el {fmtDateTime(priorityUntil)}</b></span>
+          <span className="sm">Ahora solo se inscribe quien invitó a 2 amigos que ya jugaron. Después abre para todos.</span>
+          <Link href="/invitar" className="link" style={{ padding: 0 }}>Invita amigos</Link>
+        </div>
+      )}
       <div className="stick-bottom col" style={{ gap: 10, marginTop: "auto" }}>
         {preview ? (
           <>

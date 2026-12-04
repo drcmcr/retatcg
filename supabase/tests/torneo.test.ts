@@ -1040,3 +1040,78 @@ describe("fotos en la entrega de premios", () => {
     expect(c!.n).toBe(1);
   });
 });
+
+describe("invita amigos", () => {
+  it("código, amigos activos al terminar un torneo, insignias e inscripción prioritaria", async () => {
+    const host = await newUser("anfitrion");
+    const org2 = await newUser("org_dos");
+    await sql`insert into public.platform_roles (user_id, role) values (${host}, 'organizer'), (${org2}, 'organizer')`;
+    const a = await newUser("amiga_a");
+    const b = await newUser("amigo_b");
+    const c = await newUser("sin_codigo");
+
+    const [{ code }] = await as(host, (tx) => tx`select public.my_invite_code() as code`) as [{ code: string }];
+    expect(code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/);
+    // El mismo código cada vez.
+    expect((await as(host, (tx) => tx`select public.my_invite_code() as code`))[0]!.code).toBe(code);
+
+    // Se acepta en minúsculas y con guion.
+    const typed = `${code.slice(0, 3).toLowerCase()}-${code.slice(3).toLowerCase()}`;
+    expect((await as(a, (tx) => tx`select public.claim_referral(${typed}) as who`))[0]!.who).toBe("anfitrion");
+    await expect(as(a, (tx) => tx`select public.claim_referral(${code})`)).rejects.toThrow(/Ya tienes/);
+    await expect(as(host, (tx) => tx`select public.claim_referral(${code})`)).rejects.toThrow(/propio código/);
+    await expect(as(c, (tx) => tx`select public.claim_referral('XXXXX0')`)).rejects.toThrow(/no es válido/);
+    await expect(as(c, (tx) => tx`select public.claim_referral('ZZZZZZ')`)).rejects.toThrow(/No encontramos/);
+    await as(b, (tx) => tx`select public.claim_referral(${code})`);
+    // Sin invitarse en círculo.
+    const [{ code: codeA }] = await as(a, (tx) => tx`select public.my_invite_code() as code`) as [{ code: string }];
+    await expect(as(host, (tx) => tx`select public.claim_referral(${codeA})`)).rejects.toThrow(/el uno al otro/);
+    // El que invita recibe aviso al unirse cada amigo.
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${host} and title like '%se unió con tu invitación'`)[0]!.n).toBe(2);
+
+    // Registrarse no basta: todavía 0 activos.
+    let mine = (await as(host, (tx) => tx`select public.my_referrals() as r`))[0]!.r;
+    expect(mine).toMatchObject({ code, active: 0, badges: [] });
+    expect(mine.friends).toHaveLength(2);
+
+    // Juegan y terminan un torneo.
+    const t1 = (await as(host, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa de Amigos", category: "casual", format: "swiss", swiss_rounds: 1, starts_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+    })}) as id`))[0]!.id;
+    await as(host, (tx) => tx`select public.publish_tournament(${t1})`);
+    for (const p of [a, b]) {
+      await as(p, (tx) => tx`select public.register(${t1})`);
+      await as(p, (tx) => tx`select public.checkin(${t1})`);
+    }
+    await startTournament(sql, t1, host);
+    await playRound(t1, () => "a");
+    await nextRound(sql, t1, host);
+    expect((await sql`select status from public.tournaments where id = ${t1}`)[0]!.status).toBe("finished");
+
+    mine = (await as(host, (tx) => tx`select public.my_referrals() as r`))[0]!.r;
+    expect(mine.active).toBe(2);
+    expect(mine.badges).toEqual(["reclutador1"]);
+    expect((await sql`select badge from public.badges where user_id = ${a}`).map((x) => x.badge)).toEqual(["pionero"]);
+    expect((await sql`select count(*)::int n from public.notifications where user_id = ${host} and title like '%terminó su primer torneo'`)[0]!.n).toBe(2);
+    // Ya jugó: no puede cambiar quién lo invitó ni poner código después.
+    expect((await as(a, (tx) => tx`select public.my_referrals() as r`))[0]!.r).toMatchObject({ invited_by: "anfitrion", can_claim: false });
+    expect((await as(host, (tx) => tx`select * from public.recruiter_ranking(now() - interval '1 day', now() + interval '1 day')`))).toEqual([{ username: "anfitrion", active: 2 }]);
+
+    // Inscripción prioritaria de 24 h: solo con 2 amigos activos (o staff).
+    const t2 = (await as(org2, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Prioritaria", category: "casual", format: "swiss", swiss_rounds: 1, priority_hours: 24,
+      starts_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    })}) as id`))[0]!.id;
+    await as(org2, (tx) => tx`select public.publish_tournament(${t2})`);
+    const [t2row] = await sql`select priority_hours, registration_opened_at from public.tournaments where id = ${t2}`;
+    expect(t2row!.priority_hours).toBe(24);
+    expect(t2row!.registration_opened_at).not.toBeNull();
+    await expect(as(c, (tx) => tx`select public.register(${t2})`)).rejects.toThrow(/prioritaria/);
+    await as(host, (tx) => tx`select public.register(${t2})`);
+    // Pasadas las 24 h abre para todos.
+    await sql`update public.tournaments set registration_opened_at = now() - interval '25 hours' where id = ${t2}`;
+    await as(c, (tx) => tx`select public.register(${t2})`);
+    // Fuera de 0, 24 o 48 no se acepta.
+    await expect(as(org2, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Mala", category: "casual", format: "swiss", swiss_rounds: 1, priority_hours: 12 })})`)).rejects.toThrow();
+  });
+});

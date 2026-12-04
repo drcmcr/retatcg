@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import {
+  BADGES, BADGE_INFO, INVITE_ALPHABET, PRIORITY_MIN_ACTIVE, earnsPioneer, finishedTournament, hasPriority,
+  nextRecruiterTier, normalizeInviteCode, priorityEndsAt, recruiterBadges,
+} from "../src";
+
+describe("invitaciones", () => {
+  it("normaliza códigos y rechaza caracteres confusos", () => {
+    expect(normalizeInviteCode("ab3-k7m")).toBe("AB3K7M");
+    expect(normalizeInviteCode(" ab 3k7m ")).toBe("AB3K7M");
+    expect(normalizeInviteCode("AB0K7M")).toBeNull(); // 0 se confunde con O
+    expect(normalizeInviteCode("ABIK7M")).toBeNull(); // I se confunde con 1
+    expect(normalizeInviteCode("ABK7M")).toBeNull();
+    expect(normalizeInviteCode(null)).toBeNull();
+    expect(INVITE_ALPHABET).not.toMatch(/[01ILO]/);
+  });
+
+  it("solo cuenta quien terminó el torneo", () => {
+    expect(finishedTournament("checked_in", true)).toBe(true);
+    expect(finishedTournament("dropped", true)).toBe(false);
+    expect(finishedTournament("no_show", false)).toBe(false);
+    expect(finishedTournament("checked_in", false)).toBe(false);
+  });
+
+  it("niveles de Reclutador", () => {
+    expect(recruiterBadges(0)).toEqual([]);
+    expect(recruiterBadges(1)).toEqual(["reclutador1"]);
+    expect(recruiterBadges(4)).toEqual(["reclutador1", "reclutador3"]);
+    expect(recruiterBadges(9)).toEqual(["reclutador1", "reclutador3", "reclutador5"]);
+    expect(nextRecruiterTier(0)).toEqual({ badge: "reclutador1", need: 1, missing: 1 });
+    expect(nextRecruiterTier(2)).toEqual({ badge: "reclutador3", need: 3, missing: 1 });
+    expect(nextRecruiterTier(5)).toBeNull();
+  });
+
+  it("Pionero vence a la medianoche del 1 de enero de 2027 (hora de Ciudad de México)", () => {
+    expect(earnsPioneer(new Date("2026-12-31T23:59:00-06:00"))).toBe(true);
+    expect(earnsPioneer(new Date("2027-01-01T00:00:00-06:00"))).toBe(false);
+  });
+
+  it("inscripción prioritaria con 2 amigos activos", () => {
+    expect(PRIORITY_MIN_ACTIVE).toBe(2);
+    expect(hasPriority(1)).toBe(false);
+    expect(hasPriority(2)).toBe(true);
+    const open = new Date("2026-12-04T18:00:00Z");
+    expect(priorityEndsAt(open, 24)?.toISOString()).toBe("2026-12-05T18:00:00.000Z");
+    expect(priorityEndsAt(open, 0)).toBeNull();
+    expect(priorityEndsAt(null, 24)).toBeNull();
+  });
+
+  it("cada insignia tiene nombre y cómo se gana", () => {
+    for (const b of BADGES) expect(BADGE_INFO[b].name.length).toBeGreaterThan(2);
+  });
+});

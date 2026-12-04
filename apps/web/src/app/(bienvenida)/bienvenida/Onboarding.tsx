@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { checkUsername, completeOnboarding } from "@/actions/auth";
+import { checkInvite } from "@/actions/invite";
 import { Icon } from "@/components/Icon";
 import { Identicon } from "@/components/Identicon";
 import { Steps } from "@/components/ui";
@@ -16,7 +17,7 @@ function ageOn(y: number, m: number, d: number): number {
   return a;
 }
 
-export function Onboarding({ seed, next }: { seed: string; next?: string }) {
+export function Onboarding({ seed, next, invite, invitedBy }: { seed: string; next?: string; invite?: string | null; invitedBy?: string | null }) {
   const [step, setStep] = useState(1);
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
@@ -27,6 +28,10 @@ export function Onboarding({ seed, next }: { seed: string; next?: string }) {
   const [pocketName, setPocketName] = useState("");
   const [friendId, setFriendId] = useState("");
   const [accept, setAccept] = useState(false);
+  // Código de quien te invitó: viene del enlace /r/<código> o se escribe a mano (opcional).
+  const [code, setCode] = useState(invite ?? "");
+  const [owner, setOwner] = useState<{ code: string; who: string | null } | null>(invite ? { code: invite, who: invitedBy ?? null } : null);
+  const cleanCode = code.toUpperCase().replace(/[\s-]/g, "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -45,6 +50,13 @@ export function Onboarding({ seed, next }: { seed: string; next?: string }) {
     return () => clearTimeout(id);
   }, [username]);
 
+  useEffect(() => {
+    if (cleanCode.length !== 6 || owner?.code === cleanCode) return;
+    const id = setTimeout(async () => setOwner({ code: cleanCode, who: await checkInvite(cleanCode) }), 400);
+    return () => clearTimeout(id);
+  }, [cleanCode, owner?.code]);
+  const ownerNow = owner?.code === cleanCode ? owner : null;
+
   const friendDigits = friendId.replace(/\D/g, "");
   const fmtFriend = friendDigits.replace(/(\d{4})(?=\d)/g, "$1 ");
 
@@ -54,6 +66,7 @@ export function Onboarding({ seed, next }: { seed: string; next?: string }) {
       const r = await completeOnboarding({
         username, birthdate: birth!.iso, pocketName, friendId: friendDigits,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, accept: accept as true,
+        invite: ownerNow?.who ? cleanCode : undefined,
       });
       if (!r.ok) {
         setError(r.error);
@@ -143,6 +156,14 @@ export function Onboarding({ seed, next }: { seed: string; next?: string }) {
             <span className="row"><Icon name="lock" size={18} />Tu correo, fecha, nombre en Pocket e ID de amigo, no.</span>
             <span className="row"><Icon name="msg" size={18} />No hay chat: solo mensajes rápidos dentro de la mesa.</span>
             <span className="row"><Icon name="trash" size={18} />Puedes descargar o borrar tus datos cuando quieras.</span>
+          </div>
+          <div className="fld">
+            <label htmlFor="invita">Código de quien te invitó (opcional)</label>
+            <input id="invita" className={`inp mono ${ownerNow?.who ? "okb" : ownerNow ? "bad" : ""}`} value={code} maxLength={8}
+              onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABC123" />
+            {ownerNow?.who && <span className="hint ok"><Icon name="check" size={15} weight={3} />Te invitó {ownerNow.who}</span>}
+            {ownerNow && !ownerNow.who && <span className="hint err"><Icon name="x" size={15} />No encontramos ese código</span>}
+            {!ownerNow && <span className="hint">Si un amigo te pasó su código, escríbelo aquí. Cuenta para él cuando termines tu primer torneo.</span>}
           </div>
           <Link href="/legal/privacidad" className="link" target="_blank">Leer el aviso de privacidad completo</Link>
           <label className="check">

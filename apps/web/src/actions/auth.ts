@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { supabaseServer } from "@/lib/supabase/server";
 import { callRpc, type ActionResult } from "@/lib/server-action";
+import { cookies } from "next/headers";
+import { normalizeInviteCode } from "@reta/torneo";
+import { INVITE_COOKIE } from "@/lib/invite";
 
 const email = z.string().trim().toLowerCase().email("Revisa tu correo.");
 
@@ -58,6 +61,7 @@ const onboarding = z.object({
   friendId: z.string().transform((v) => v.replace(/\D/g, "")).pipe(z.string().length(16, "El ID de amigo tiene 16 números.")),
   timezone: z.string().max(60).optional(),
   accept: z.literal(true, { message: "Acepta los términos y el reglamento para continuar." }),
+  invite: z.string().max(12).optional(),
 });
 
 export async function completeOnboarding(input: z.input<typeof onboarding>): Promise<ActionResult> {
@@ -73,6 +77,16 @@ export async function completeOnboarding(input: z.input<typeof onboarding>): Pro
     const supabase = await supabaseServer();
     await supabase.auth.signOut();
     redirect("/beta-18");
+  }
+  // Código de quien lo invitó (escrito o guardado al abrir su enlace). Si falla, la cuenta igual queda creada
+  // y puede ponerlo después en "Invita amigos" durante 7 días.
+  if (r.ok) {
+    const store = await cookies();
+    const code = normalizeInviteCode(p.data.invite) ?? normalizeInviteCode(store.get(INVITE_COOKIE)?.value);
+    if (code) {
+      await callRpc("claim_referral", { p_code: code });
+      store.delete(INVITE_COOKIE);
+    }
   }
   return r;
 }

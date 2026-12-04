@@ -79,6 +79,11 @@ export default async function Inicio() {
         </section>
         </>
       )}
+      <Link href="/invitar" className="li n4" style={{ boxShadow: "inset 3px 0 0 var(--lime)" }}>
+        <span className="avatar n4" style={{ background: "var(--lime)", color: "var(--bg)" }}><Icon name="users" /></span>
+        <span className="grow"><span className="ttl">Invita a tus amigos</span><span className="xs">Insignias, inscripción anticipada y la campaña de diciembre</span></span>
+        <Icon name="right" size={20} />
+      </Link>
       {me.season && (
         <section className="col" style={{ gap: 6 }}>
           <div className="row between">

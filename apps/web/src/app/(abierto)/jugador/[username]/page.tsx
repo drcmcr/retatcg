@@ -1,5 +1,6 @@
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
+import { BadgeRow } from "@/components/Badge";
 import { HunterCard } from "@/components/HunterCard";
 import { Stat, TopBar } from "@/components/ui";
 import { getMe } from "@/lib/auth";
@@ -39,6 +40,7 @@ export default async function Jugador({ params }: { params: Promise<{ username: 
       if (rel.length) vs = { n: rel.length, w: rel.filter((m) => m.winner && mine.has(m.winner)).length, l: rel.filter((m) => m.winner && theirs.has(m.winner)).length };
     }
   }
+  const badges = hidden ? [] : (((await supabase.rpc("user_badges", { p_user: p.id })).data ?? []) as string[]);
   const w = h.reduce((s, r) => s + r.wins, 0), l = h.reduce((s, r) => s + r.losses, 0), d = h.reduce((s, r) => s + r.draws, 0);
   return (
     <main className="screen">
@@ -48,6 +50,7 @@ export default async function Jugador({ params }: { params: Promise<{ username: 
       ) : (
         <>
           <HunterCard d={{ userId: p.id, username: p.username, pr: ps?.pr ?? 0, medals: ps?.medals ?? [], titleMedal: p.title_medal, titleForm: p.title_form, season: season?.id, leaderboardPosition: pos }} />
+          <BadgeRow owned={badges} />
           <div className="row" style={{ gap: 10 }}>
             <Stat value={h.length} label="Torneos" />
             <Stat value={`${w}-${l}-${d}`} label="Récord" />
