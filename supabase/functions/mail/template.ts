@@ -352,6 +352,44 @@ Reta es una app independiente, sin afiliación con The Pokémon Company ni Ninte
   return { subject, preheader, html, text };
 }
 
+// ───────── Anuncio de torneo nuevo (lo manda un superadmin con "Avisar a todos") ─────────
+export function announceMail(input: {
+  username: string; siteUrl: string; unsubscribeUrl: string; tournament: ListedTournament;
+  prizes: string[]; badge: { name: string; subtitle: string | null; premiumTop: number } | null;
+}): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const t = input.tournament;
+  const w = when(t.startsAt);
+  const subject = `Nuevo torneo en Reta: ${t.name}`;
+  const preheader = `Empieza el ${w.day} a las ${w.time}. ${seatsLine(t)}.`;
+  const prizesHtml = input.prizes.length
+    ? card(label("Premios") + input.prizes.map((x) => p(esc(x), C.ink, 16, "margin-bottom:6px;")).join("") + `<div style="height:6px;line-height:6px;font-size:6px;">&nbsp;</div>`)
+    : "";
+  const badgeHtml = input.badge
+    ? card(label("Insignia exclusiva", C.lime) + h2(input.badge.name) +
+        p(`Solo la gana quien termina este torneo, numerada por su lugar final. El top ${input.badge.premiumTop} la recibe en versión premium holográfica. Queda para siempre en tu tarjeta de cazador.`) +
+        `<div style="height:6px;line-height:6px;font-size:6px;">&nbsp;</div>`)
+    : "";
+  const inner =
+    card(label("Nuevo torneo", C.cyan) +
+      `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">${esc(input.username)}, se abrió un torneo nuevo</h1>` +
+      p("La inscripción ya está abierta. Entra, apártate tu lugar e invita a tus amigos con tu código.")) +
+    listedCard(site, t, t.inviteOnly ? "Pedir mi lugar" : "Inscribirme") + prizesHtml + badgeHtml;
+  const html = shell(site, subject, preheader, inner, footNews(input.unsubscribeUrl));
+  const text = `${input.username}, se abrió un torneo nuevo en Reta
+
+${t.name}${t.club ? ` (${t.club})` : ""}
+${tournamentLines({ ...t, status: "registered" }).join("\n")}
+${t.formatText} · ${t.categoryText}
+${seatsLine(t)}
+${input.prizes.length ? `\nPremios:\n${input.prizes.map((x) => `· ${x}`).join("\n")}\n` : ""}${input.badge ? `\nInsignia exclusiva: ${input.badge.name}. Solo la gana quien lo termina; el top ${input.badge.premiumTop} la recibe en versión premium.\n` : ""}
+Inscríbete: ${site}/torneo/${encodeURIComponent(t.code)}
+Dejar de recibir estos correos: ${input.unsubscribeUrl}
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}
+
 // ───────── Check-in abierto ─────────
 
 export function checkinMail(input: { username: string; siteUrl: string; tournament: MailTournament }): Mail {

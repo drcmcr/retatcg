@@ -1193,3 +1193,37 @@ describe("recordatorio para empezar", () => {
     expect(await count("Es hora de empezar Copa Reloj")).toBe(1);
   });
 });
+
+describe("avisar a todos", () => {
+  it("solo superadmin, una vez por torneo, sin inscritos ni staff y respetando la baja de correos", async () => {
+    const admin = await newUser("jefa_aviso");
+    await sql`insert into public.platform_roles (user_id, role) values (${admin}, 'superadmin'), (${admin}, 'organizer')`;
+    const inscrito = await newUser("ya_inscrito");
+    const sinCorreo = await newUser("sin_correo");
+    await sql`update public.profile_private set notify = coalesce(notify, '{}'::jsonb) || '{"correos": false}' where user_id = ${sinCorreo}`;
+    const otro = await newUser("cualquiera");
+    const t = (await as(admin, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Anuncio", category: "casual", format: "swiss", swiss_rounds: 1, starts_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    })}) as id`))[0]!.id;
+    await expect(as(admin, (tx) => tx`select public.broadcast_tournament(${t})`)).rejects.toThrow(/inscripción abierta/);
+    await as(admin, (tx) => tx`select public.publish_tournament(${t})`);
+    await as(inscrito, (tx) => tx`select public.register(${t})`);
+    await expect(as(otro, (tx) => tx`select public.broadcast_tournament(${t})`)).rejects.toThrow(/superadmin/);
+
+    const pre = (await as(admin, (tx) => tx`select public.broadcast_preview(${t}) as p`))[0]!.p;
+    expect(pre.sent_at).toBeNull();
+    expect(pre.notify).toBeGreaterThan(pre.email); // quien se dio de baja recibe aviso pero no correo
+    const r = (await as(admin, (tx) => tx`select public.broadcast_tournament(${t}) as r`))[0]!.r;
+    expect(r).toEqual({ notified: pre.notify, emailed: pre.email });
+    const got = async (u: string) => (await sql`select count(*)::int n from public.notifications where user_id = ${u} and title = 'Nuevo torneo: Copa Anuncio'`)[0]!.n;
+    expect(await got(otro)).toBe(1);
+    expect(await got(sinCorreo)).toBe(1);
+    expect(await got(inscrito)).toBe(0);
+    expect(await got(admin)).toBe(0);
+    const mails = await sql`select user_id from public.email_outbox where kind = 'anuncio' and ref = ${t}`;
+    expect(mails.map((x) => x.user_id)).toContain(otro);
+    expect(mails.map((x) => x.user_id)).not.toContain(sinCorreo);
+    await expect(as(admin, (tx) => tx`select public.broadcast_tournament(${t})`)).rejects.toThrow(/Ya se avisó/);
+    expect((await as(admin, (tx) => tx`select public.broadcast_preview(${t}) as p`))[0]!.p.sent_notified).toBe(r.notified);
+  });
+});

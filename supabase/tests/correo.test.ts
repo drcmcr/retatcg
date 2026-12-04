@@ -70,3 +70,21 @@ describe("correo de check-in (plantilla)", () => {
     expect(m.html).toContain("18:00");
   });
 });
+
+describe("anuncio de torneo nuevo (plantilla)", () => {
+  it("trae el torneo, los premios, la insignia exclusiva y la baja", async () => {
+    const { announceMail } = await import("../functions/mail/template");
+    const unsub = `${SITE}/baja/tok`;
+    const m = announceMail({
+      username: "Kairo", siteUrl: SITE, unsubscribeUrl: unsub,
+      tournament: { name: "Reta Uno: Copa Pioneros", code: "RETA-63", startsAt: "2026-12-11T18:00:00Z", checkinMinutes: 30, pace: "ventana", status: "registered",
+        club: null, formatText: "4 rondas suizas Bo1 y top 4 Bo3", categoryText: "Comunitario", seatsTaken: 3, capacity: 32, inviteOnly: false },
+      prizes: ["1.º: Carta ★★ a elección", "Top 4: Carta ◆◆◆◆ (ex) a elección"],
+      badge: { name: "Copa Pioneros", subtitle: "Reta Uno · diciembre 2026", premiumTop: 4 },
+    });
+    expect(m.subject).toBe("Nuevo torneo en Reta: Reta Uno: Copa Pioneros");
+    for (const s of ["se abrió un torneo nuevo", "Premios", "Carta ★★ a elección", "Insignia exclusiva", "top 4", `${SITE}/torneo/RETA-63`, unsub, "sin afiliación"]) expect(m.html).toContain(s);
+    expect(m.text).toContain("Inscríbete: https://retatcg.vercel.app/torneo/RETA-63");
+    expect(m.html).not.toMatch(/<svg|<script/i);
+  });
+});

@@ -9,6 +9,7 @@ import { requireTournamentStaff } from "@/lib/staff";
 import { loadRegs, loadRounds, regName } from "@/lib/tournament";
 import { Announcement } from "./Announcement";
 import { ShareBox } from "./ShareBox";
+import { Broadcast, type BroadcastInfo } from "./Broadcast";
 import { DeleteTournament } from "./DeleteTournament";
 import { Invites, type Invite } from "./Invites";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -24,7 +25,7 @@ const ST: Record<string, [string, string, "check" | "play" | "clock" | "flag" | 
 
 export default async function Control({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { t } = await requireTournamentStaff(id);
+  const { me, t } = await requireTournamentStaff(id);
   const [regs, { rounds, matches }] = await Promise.all([loadRegs(t.id), loadRounds(t.id)]);
   const byId = new Map(regs.map((r) => [r.id, r]));
   const round = rounds.find((r) => r.number === t.current_round);
@@ -42,6 +43,9 @@ export default async function Control({ params }: { params: Promise<{ id: string
   const message = t.invite_only
     ? `${t.name}${t.club ? ` (${t.club})` : ""}, torneo con invitación en Reta. ${fmtDateTime(t.starts_at)}. Entra a la lista de espera aquí: ${shareUrl} · código ${t.code}`
     : `Te invito a ${t.name}${t.club ? ` (${t.club})` : ""}, torneo en Reta. ${fmtDateTime(t.starts_at)}. Inscríbete aquí: ${shareUrl} · código ${t.code}`;
+  // Avisar a todos: solo superadmin, con la inscripción abierta y si no es con invitación.
+  const canBroadcast = me.isSuperadmin && t.status === "registration" && !t.invite_only;
+  const broadcast = canBroadcast ? ((await (await supabaseServer()).rpc("broadcast_preview", { p_tournament: t.id })).data as BroadcastInfo | null) : null;
   // Invitaciones personales (torneos con invitación): se preparan desde el borrador.
   const showInvites = t.invite_only && ["draft", "pending_approval", "registration"].includes(t.status);
   const invitesLocked = t.status !== "draft" && t.status !== "pending_approval" && now() >= new Date(t.starts_at).getTime() - t.checkin_minutes * 60_000;
@@ -113,6 +117,7 @@ export default async function Control({ params }: { params: Promise<{ id: string
           <div className="col" style={{ gap: 12 }}>
             {invitesBox}
             <ShareBox id={t.id} url={shareUrl} code={t.code} svg={svg} message={message} inviteOnly={t.invite_only} />
+            {broadcast && <Broadcast id={t.id} info={broadcast} />}
             <Announcement id={t.id} current={t.announcement} />
             <ActionButton className="btn d" action={cancelTournament} args={[t.id]} confirm="¿Cancelar el torneo? Se avisa a todos los inscritos." ok="Torneo cancelado.">Cancelar torneo</ActionButton>
           </div>

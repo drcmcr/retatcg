@@ -5,7 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { checkinMail, deckReminderMail, formatText, todayMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
+import { announceMail, checkinMail, deckReminderMail, formatText, todayMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SITE = Deno.env.get("SITE_URL") ?? "https://retatcg.vercel.app";
@@ -75,6 +75,22 @@ async function compose(r: Row, u: Row): Promise<{ mail: Mail; promo: boolean; un
         order by t.starts_at limit 3`;
       if (!ts.length) return null;
       return { mail: todayMail({ username: String(u.username), siteUrl: SITE, unsubscribeUrl: unsub, tournaments: ts.map(asListed) }), promo: true, unsub };
+    }
+    case "anuncio": {
+      if (u.wants === false) return null;
+      const [t] = await sql`select ${LISTED_COLS}, t.status, t.prize_list, t.event_badge from public.tournaments t where t.id = ${String(r.ref)}`;
+      // Si ya empezó, se canceló o se inscribió mientras tanto, ya no sale.
+      if (!t || t.status !== "registration") return null;
+      const [mine] = await sql`select 1 from public.registrations g where g.tournament_id = ${String(r.ref)} and g.user_id = ${uid}`;
+      if (mine) return null;
+      const PLACE: Record<string, string> = { "1": "1.º", "2": "2.º", "3": "3.º", top4: "Top 4", top8: "Top 8", todos: "Todos", mencion: "Mención" };
+      const prizes = ((t.prize_list ?? []) as { place: string; detail: string }[]).map((x) => `${PLACE[x.place] ?? x.place}: ${x.detail}`);
+      const b = t.event_badge as { name: string; subtitle?: string | null; premium_top?: number } | null;
+      return {
+        mail: announceMail({ username: String(u.username), siteUrl: SITE, unsubscribeUrl: unsub, tournament: asListed(t), prizes,
+          badge: b ? { name: b.name, subtitle: b.subtitle ?? null, premiumTop: b.premium_top ?? 4 } : null }),
+        promo: true, unsub,
+      };
     }
     case "boletin": {
       if (u.wants === false) return null;
