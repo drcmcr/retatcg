@@ -98,3 +98,12 @@ describe("mesa sin resultado (plantilla)", () => {
     expect(unplayedMail({ username: "K", siteUrl: SITE, tournament: "X", table: 1, matchId: "x", dueAt: "2026-12-13T01:00:00Z", top: true }).text).toContain("mejor sembrado");
   });
 });
+
+describe("cambio de rondas (plantilla)", () => {
+  it("dice cuántos jugadores, las rondas nuevas y cuándo sale la última", async () => {
+    const { formatChangeMail } = await import("../functions/mail/template");
+    const m = formatChangeMail({ username: "Kairo", siteUrl: SITE, tournament: "Reta Uno: Copa Pioneros", code: "RETA-63", players: 6, fromRounds: 4, rounds: 3, topText: null, lastRoundAt: "2026-12-16T00:00:00Z" });
+    expect(m.subject).toBe("Reta Uno: Copa Pioneros se juega a 3 rondas");
+    for (const s of ["6", "bajó de 4", "3 rondas", "18:00", `${SITE}/torneo/RETA-63`, "sin afiliación"]) expect(m.html).toContain(s);
+  });
+});

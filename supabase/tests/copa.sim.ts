@@ -100,7 +100,7 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
     swiss_rounds: 4, top_cut: 4, swiss_best_of: 1, top_best_of: 3,
     pace: { kind: "ventana", windowHours: 24, fixed: true },
     deck_policy: "libre", restrictions: { bannedCards: ["Darkrai (Malsueño)"], reportOnly: true },
-    capacity: 32, checkin_minutes: 30, min_rank: 0, starts_at: startsAt, auto_advance: true, prize_hours: 48, priority_hours: 0,
+    capacity: 32, checkin_minutes: 30, min_rank: 0, starts_at: startsAt, auto_advance: true, prize_hours: 48, priority_hours: 0, auto_rounds: true,
     prize_list: [
       { kind: "carta", place: "1", choice: "libre", detail: "Carta ★★ a elección" },
       { kind: "carta", place: "1", choice: "libre", detail: "Carta ★ a elección" },
@@ -152,6 +152,17 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
   check("A la hora de inicio el torneo empieza solo", t1!.status === "running" && t1!.current_round === 1, { estado: t1!.status, rep0 });
   const playing = (await sql`select count(*)::int n from public.registrations where tournament_id = ${tid} and status = 'checked_in'`)[0]!.n;
   check("Todos los inscritos entran sin check-in (ventana)", playing === N, playing);
+  // Ajuste a los inscritos: con 8 o menos baja a 3 rondas (2 con 3 jugadores) y el top cut a lo que se pueda.
+  const expRounds = N <= 3 ? N - 1 : N <= 8 ? 3 : 4;
+  const expTop = N >= 4 ? 4 : 2;
+  check(`Rondas ajustadas a los inscritos (${expRounds} rondas, top ${expTop})`, t1!.swiss_rounds === expRounds && t1!.top_cut === expTop, { rondas: t1!.swiss_rounds, top: t1!.top_cut });
+  const adjNotes = (await sql`select count(*)::int n from public.notifications where title like ${`% se juega a %`} and user_id <> ${org}`)[0]!.n;
+  const adjMails = (await sql`select count(*)::int n from public.email_outbox where kind = 'formato' and ref = ${tid}`)[0]!.n;
+  if (expRounds < 4) {
+    check("Todos reciben aviso y correo del cambio de rondas", adjNotes === N && adjMails === N, { avisos: adjNotes, correos: adjMails });
+    check("El staff también recibe el aviso", (await notes(org, "% se juega a %")).length === 1);
+    step("Aviso de ajuste", (await sql`select title, body from public.notifications where title like '% se juega a %' limit 1`)[0]);
+  } else check("Sin ajuste no hay aviso de cambio", adjNotes === 0 && adjMails === 0, { adjNotes, adjMails });
   const [r1] = await sql`select * from public.rounds where tournament_id = ${tid} and number = 1`;
   const hours = (Date.parse(r1!.ends_at) - Date.parse(t1!.starts_at)) / 3_600_000;
   check("La ronda 1 cierra a la misma hora del día siguiente (24 h desde el inicio)", Math.abs(hours - 24) < 0.001, hours);

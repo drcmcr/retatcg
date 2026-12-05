@@ -157,6 +157,7 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         <b style={{ color: "var(--ink)" }}>{round.stage === "top" ? "Top cut · " : ""}{bestOfText(round.best_of).replace(/^./, (c) => c.toUpperCase())}.</b>
         <span className="sm">{deckRuleText(effectiveDeckPolicy(t), declaresByPick(t.restrictions), reportOnly(t.restrictions))}</span>
         {banned.length > 0 && <span className="sm"><b style={{ color: "var(--ink)" }}>Prohibidas:</b> {banned.join(", ")}.</span>}
+        <Link href={`/torneo/${t.code}/reglas?ver=problemas`} className="link sm" style={{ padding: 0 }}>Ver todas las reglas</Link>
       </div>
       <MesaClient
         match={{ id: m.id, status: m.status, side, table: m.table_no, gamesA: m.games_a, gamesB: m.games_b, draws: m.game_draws, reportedBy: m.reported_by, myReg: mineReg?.id ?? null, scheduledAt: m.scheduled_at, proposedAt: m.proposed_at, proposedBy: m.proposed_by, aCheckin: m.a_checkin_at, bCheckin: m.b_checkin_at }}

@@ -150,6 +150,26 @@ async function audit(sql: Sql, tournamentId: string, actor: string | null, actio
   await sql`insert into public.audit_log (tournament_id, actor, action, detail) values (${tournamentId}, ${actor}, ${action}, ${sql.json(detail)})`;
 }
 
+/** Aviso (notificación y correo) de que el torneo se juega a menos rondas por los inscritos. */
+async function announceAdjustment(tx: Sql, t: Row, regs: Row[], before: { swiss: number; top: number }) {
+  const top = t.format === "swiss_topcut" && t.top_cut !== before.top ? (t.top_cut === 2 ? " y el top cut pasa a una final entre los 2 primeros" : ` y el top cut pasa a top ${t.top_cut}`) : "";
+  let final = "";
+  if (isFixed(t)) {
+    const total = t.swiss_rounds + (t.format === "swiss_topcut" ? E.eliminationRounds(t.top_cut) : 0);
+    const hours = t.pace.windowHours ?? E.WINDOW.defaultHours;
+    final = ` La última ronda sale el ${deadlineText(new Date(t.starts_at).getTime() + (total - 1) * hours * HOUR)}.`;
+  }
+  const title = `${t.name} se juega a ${t.swiss_rounds} ${t.swiss_rounds === 1 ? "ronda" : "rondas"}`;
+  const body = `Hay ${regs.length} jugadores, así que el suizo baja de ${before.swiss} a ${t.swiss_rounds}${top}.${final}`;
+  for (const r of regs) {
+    if (!r.user_id) continue;
+    await tx`select public._notify(${r.user_id}::uuid, 'torneo', ${title}, ${body}, ${"/torneo/" + t.code})`;
+    await tx`insert into public.email_outbox (user_id, kind, ref) values (${r.user_id}, 'formato', ${t.id}) on conflict (user_id, kind, ref) do nothing`;
+  }
+  await tx`select public._notify_staff(${t.id}::uuid, ${title}, ${body}, ${"/staff/torneo/" + t.id})`;
+  await audit(tx, t.id, null, "Ajustó las rondas a los inscritos", { jugadores: regs.length, antes: before, rondas: t.swiss_rounds, top: t.top_cut });
+}
+
 // ───────────── Acciones ─────────────
 
 /** Empieza el torneo: quedan los que hicieron check-in y sale la ronda 1. */
@@ -166,6 +186,10 @@ export async function startTournament(sql: Sql, tournamentId: string, actor: str
     if (regs.length < 2) throw new UserError("Se necesitan al menos 2 jugadores con check-in.");
     const byId = new Map<string, Row>(regs.map((r) => [r.id, r]));
     const seed = `${t.lot_seed}:1`;
+    // Pocos inscritos: rondas y top cut se ajustan a los que juegan (motor: adjustForPlayers).
+    const before = { swiss: t.swiss_rounds, top: t.top_cut };
+    const adj = t.auto_rounds ? E.adjustForPlayers({ format: t.format, swissRounds: t.swiss_rounds, topCut: t.top_cut, players: regs.length }) : null;
+    if (adj?.changed) { t.swiss_rounds = adj.swissRounds; t.top_cut = adj.topCut; }
     let pairings: E.Pairing[];
     let stage: "swiss" | "top";
     let groupRounds = 0;
@@ -195,9 +219,10 @@ export async function startTournament(sql: Sql, tournamentId: string, actor: str
     if (t.pace?.kind === "jornadas" && Array.isArray(t.pace.sessions)) {
       t.pace = { ...t.pace, sessions: E.completeSessions(t.pace.sessions, plannedRounds(t, regs.length, groupRounds)) };
     }
-    await tx`update public.tournaments set status = 'running', started_at = now(), swiss_rounds = ${t.swiss_rounds},
+    await tx`update public.tournaments set status = 'running', started_at = now(), swiss_rounds = ${t.swiss_rounds}, top_cut = ${t.top_cut},
              pace = ${tx.json(t.pace)} where id = ${tournamentId}`;
     await createRound(tx, t, 1, stage, pairings, seed, byId);
+    if (adj?.changed) await announceAdjustment(tx, t, regs, before);
     await audit(tx, tournamentId, actor, "Empezó el torneo", { jugadores: regs.length, ...closed, ...(groupRounds ? { grupos: groupsOf(regs).length } : {}) });
     return { round: 1, tables: pairings.length };
   });

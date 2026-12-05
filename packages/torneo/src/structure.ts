@@ -109,3 +109,22 @@ export function estimateTournamentMinutes(d: DurationInput): number {
   }
   return total;
 }
+
+/**
+ * Ajuste automático al empezar (si el torneo lo tiene activado): con pocos jugadores, las rondas suizas bajan a
+ * las recomendadas y el top cut al mayor tamaño que se pueda armar (potencia de 2, al menos una final de 2).
+ * Nunca sube lo que puso el organizador. Solo suizo y suizo + top cut.
+ */
+export function adjustForPlayers(t: { format: string; swissRounds: number; topCut: number; players: number }): {
+  swissRounds: number; topCut: number; changed: boolean;
+} {
+  if (t.format !== "swiss" && t.format !== "swiss_topcut") return { swissRounds: t.swissRounds, topCut: t.topCut, changed: false };
+  const swissRounds = Math.max(1, Math.min(t.swissRounds, recommendedSwissRounds(t.players)));
+  let topCut = t.topCut;
+  if (t.format === "swiss_topcut" && t.topCut >= 2) {
+    let size = 2;
+    while (size * 2 <= Math.min(t.topCut, t.players)) size *= 2;
+    topCut = t.players >= 2 ? size : 0;
+  }
+  return { swissRounds, topCut, changed: swissRounds !== t.swissRounds || topCut !== t.topCut };
+}

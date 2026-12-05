@@ -461,3 +461,31 @@ Reta es una app independiente, sin afiliación con The Pokémon Company ni Ninte
 `;
   return { subject, preheader, html, text };
 }
+
+// ───────── Cambio de rondas por los inscritos ─────────
+
+export function formatChangeMail(input: { username: string; siteUrl: string; tournament: string; code: string; players: number; fromRounds: number; rounds: number; topText: string | null; lastRoundAt: string | null }): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const r = (n: number) => `${n} ${n === 1 ? "ronda" : "rondas"}`;
+  const subject = `${input.tournament} se juega a ${r(input.rounds)}`;
+  const preheader = `Hay ${input.players} jugadores: el torneo se ajustó y ya salió tu mesa.`;
+  const url = `${site}/torneo/${encodeURIComponent(input.code)}`;
+  const last = input.lastRoundAt ? when(input.lastRoundAt) : null;
+  const inner = card(
+    label("Cambio de formato", C.cyan) +
+    `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">${esc(input.username)}, ${esc(input.tournament)} se juega a ${r(input.rounds)}</h1>` +
+    p(`Empezó con ${b(String(input.players))} jugadores, así que el suizo bajó de ${input.fromRounds} a ${b(r(input.rounds))}${input.topText ? ` y ${esc(input.topText)}` : ""}. Así nadie juega dos veces contra el mismo rival y el torneo termina antes.`) +
+    (last ? p(`La última ronda sale el ${b(`${last.day} a las ${last.time}`)} (hora del centro de México).`) : "") +
+    p("Tu mesa de la ronda 1 ya salió: entra para ver a tu rival y acordar la hora.") +
+    button(url, "Ver el torneo") +
+    `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`,
+  );
+  const html = shell(site, subject, preheader, inner, FOOT_TOURNAMENT());
+  const text = `${input.username}, ${input.tournament} se juega a ${r(input.rounds)}
+
+Empezó con ${input.players} jugadores, así que el suizo bajó de ${input.fromRounds} a ${r(input.rounds)}${input.topText ? ` y ${input.topText}` : ""}.
+${last ? `La última ronda sale el ${last.day} a las ${last.time} (hora del centro de México).\n` : ""}Tu mesa de la ronda 1 ya salió: ${url}
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}

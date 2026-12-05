@@ -5,7 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { announceMail, checkinMail, deckReminderMail, formatText, todayMail, unplayedMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
+import { announceMail, checkinMail, deckReminderMail, formatChangeMail, formatText, todayMail, unplayedMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SITE = Deno.env.get("SITE_URL") ?? "https://retatcg.vercel.app";
@@ -75,6 +75,23 @@ async function compose(r: Row, u: Row): Promise<{ mail: Mail; promo: boolean; un
       if ((m.reg === m.a ? m.answer_a : m.answer_b) !== null) return null;
       return { mail: unplayedMail({ username: String(u.username), siteUrl: SITE, tournament: String(m.name), table: Number(m.table_no), matchId: String(r.ref),
         dueAt: new Date(m.answers_due_at as string).toISOString(), top: m.stage === "top" }), promo: false };
+    }
+    case "formato": {
+      // Se ajustaron las rondas al empezar: datos del aviso que quedó en la bitácora.
+      const [t] = await sql`
+        select t.name, t.code, t.status, t.format, t.swiss_rounds, t.top_cut, t.starts_at, t.pace, a.detail
+        from public.tournaments t
+        join lateral (select detail from public.audit_log where tournament_id = t.id and action = 'Ajustó las rondas a los inscritos' order by id desc limit 1) a on true
+        where t.id = ${String(r.ref)}`;
+      if (!t || t.status !== "running") return null;
+      const d = t.detail as { jugadores: number; antes: { swiss: number; top: number } };
+      const pace = t.pace as { kind?: string; fixed?: boolean; windowHours?: number };
+      const topRounds = t.format === "swiss_topcut" && Number(t.top_cut) >= 2 ? Math.ceil(Math.log2(Number(t.top_cut))) : 0;
+      const last = pace.kind === "ventana" && pace.fixed
+        ? new Date(new Date(t.starts_at as string).getTime() + (Number(t.swiss_rounds) + topRounds - 1) * (pace.windowHours ?? 24) * 3_600_000).toISOString() : null;
+      const topText = t.format === "swiss_topcut" && Number(t.top_cut) !== d.antes.top ? (Number(t.top_cut) === 2 ? "el top cut pasa a una final entre los 2 primeros" : `el top cut pasa a top ${t.top_cut}`) : null;
+      return { mail: formatChangeMail({ username: String(u.username), siteUrl: SITE, tournament: String(t.name), code: String(t.code), players: d.jugadores,
+        fromRounds: d.antes.swiss, rounds: Number(t.swiss_rounds), topText, lastRoundAt: last }), promo: false };
     }
     case "hoy": {
       if (u.wants === false) return null;

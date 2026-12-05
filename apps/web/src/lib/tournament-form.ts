@@ -9,7 +9,7 @@ export type FormValue = {
   name: string; club: string; category: string; format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number;
   pace: string; windowHours: number; /** Ventana: ronda diaria a hora fija. */ fixedTime: boolean; sessions: Session[]; starts_at: string; checkin_minutes: number; capacity: number; deck_policy: string;
   restrictions: Restrictions; min_rank: number; prizes: string; notes: string; round_minutes: string; expected: number; invite_only: boolean; priority_hours: number; prize_list: Prize[]; event_badge: { name: string; subtitle: string; design: string } | null;
-  prize_hours: number; auto_advance: boolean; noshow_minutes: number | null; confirm_minutes: string;
+  prize_hours: number; auto_advance: boolean; auto_rounds: boolean; noshow_minutes: number | null; confirm_minutes: string;
   group_count: number; group_advance: number;
 };
 
@@ -27,7 +27,7 @@ export function defaultForm(): FormValue {
     name: "", club: "", category: "comunitario", format: "swiss_topcut", swiss_rounds: 5, top_cut: 4, swiss_best_of: 1, top_best_of: 3,
     pace: "en_vivo", windowHours: 24, fixedTime: true, sessions: [{ startsAt: toLocal(d), rounds: "1,2,3" }], starts_at: toLocal(d), checkin_minutes: 30, capacity: 32,
     deck_policy: "por_ronda", restrictions: {}, min_rank: 0, prizes: "", notes: "", round_minutes: "", expected: 24, invite_only: false, priority_hours: 0, prize_list: [], event_badge: null,
-    prize_hours: 48, auto_advance: true, noshow_minutes: 10, confirm_minutes: "", group_count: 4, group_advance: 2,
+    prize_hours: 48, auto_advance: true, auto_rounds: true, noshow_minutes: 10, confirm_minutes: "", group_count: 4, group_advance: 2,
   };
 }
 
@@ -42,7 +42,7 @@ export function formFromTournament(t: T, copy = false): FormValue {
       : (t.pace.sessions ?? []).map((s) => ({ startsAt: local(s.startsAt), rounds: s.rounds.join(",") })),
     starts_at: copy ? fresh : local(t.starts_at), checkin_minutes: t.checkin_minutes, capacity: t.capacity, deck_policy: t.deck_policy,
     restrictions: (t.restrictions ?? {}) as Restrictions, min_rank: t.min_rank, prizes: t.prizes ?? "", prize_list: t.prize_list ?? [],
-    prize_hours: t.prize_hours ?? 48, auto_advance: t.auto_advance ?? true, noshow_minutes: t.noshow_minutes ?? null,
+    prize_hours: t.prize_hours ?? 48, auto_advance: t.auto_advance ?? true, auto_rounds: !!t.auto_rounds, noshow_minutes: t.noshow_minutes ?? null,
     confirm_minutes: t.confirm_minutes ? String(t.confirm_minutes) : "", notes: t.notes ?? "",
     round_minutes: t.round_minutes ? String(t.round_minutes) : "", expected: t.capacity, invite_only: !!t.invite_only, priority_hours: t.priority_hours ?? 0, // Una plantilla no copia la insignia: cada diseño es de un solo torneo.
     event_badge: !copy && t.event_badge ? { name: t.event_badge.name, subtitle: t.event_badge.subtitle ?? "", design: t.event_badge.design ?? "cumbre" } : null,

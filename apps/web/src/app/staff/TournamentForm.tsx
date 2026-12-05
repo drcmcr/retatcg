@@ -14,11 +14,11 @@ import { EVENT_DESIGN_INFO, EventTicket, EventTile } from "@/components/EventTic
 import { PrizePhotos } from "@/components/Prizes";
 import { ImageUpload } from "@/components/Upload";
 import { NumInput } from "@/components/NumInput";
-import { RulesList } from "@/components/Rules";
+import { TournamentGuide } from "@/components/TournamentGuide";
+import { tournamentGuide } from "@/lib/guide";
 import { CATEGORY, PRIZE_CHOICES, PRIZE_KIND, PRIZE_KINDS, PRIZE_PLACES, lockedOnPublish, type Prize } from "@/lib/game";
 import { RANK_NAMES } from "@/lib/ranks";
 import { type Restrictions } from "@/lib/restrictions";
-import { tournamentRules } from "@/lib/rules";
 import { defaultForm, type FormValue } from "@/lib/tournament-form";
 
 export { defaultForm, type FormValue };
@@ -168,13 +168,7 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
     return `≈ ${(mins / 60).toFixed(1)} h`;
   }, [f]);
   const recRounds = recommendedSwissRounds(f.expected);
-  const ruleItems = tournamentRules({
-    format: f.format, swiss_rounds: f.swiss_rounds, top_cut: f.format === "swiss_topcut" ? f.top_cut : 0, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of,
-    deck_policy: f.deck_policy, restrictions: f.restrictions as Record<string, unknown>, pace: { kind: f.pace, windowHours: f.windowHours, fixed: f.fixedTime },
-    starts_at: f.starts_at ? new Date(f.starts_at).toISOString() : null,
-    round_minutes: f.round_minutes ? Number(f.round_minutes) : null, noshow_minutes: f.noshow_minutes, auto_advance: f.auto_advance,
-    group_count: f.group_count, group_advance: f.group_advance,
-  });
+
   const planned = plannedRounds(f);
   const completed = f.pace === "jornadas" ? sessionsOf(f) : [];
   const typed = Math.max(0, ...f.sessions.flatMap((s) => s.rounds.split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0)));
@@ -189,7 +183,7 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
       pace, starts_at: startsAt.toISOString(), checkin_minutes: f.checkin_minutes, capacity: f.capacity, min_rank: f.min_rank,
       prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, confirm_minutes: f.confirm_minutes, invite_only: f.invite_only, priority_hours: f.invite_only ? 0 : f.priority_hours ?? 0,
       event_badge: f.event_badge?.name.trim() ? { name: f.event_badge.name.trim(), subtitle: f.event_badge.subtitle.trim(), design: f.event_badge.design } : null,
-      prize_hours: f.prize_hours, auto_advance: f.auto_advance, noshow_minutes: f.noshow_minutes,
+      prize_hours: f.prize_hours, auto_advance: f.auto_advance, auto_rounds: f.auto_rounds ?? false, noshow_minutes: f.noshow_minutes,
       ...(f.format === "groups" ? { group_count: f.group_count, group_advance: f.group_advance } : {}),
       prize_list: f.prize_list.filter((x) => x.detail.trim()).map(({ optionsText, ...x }) => {
         const choice = x.choice ?? "none";
@@ -315,6 +309,8 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
         <Card title="Rondas suizas" desc={locked ? "Puedes ajustarlas a cuántos se inscriben; a los inscritos les avisamos del cambio." : "Cada jugador juega todas, gane o pierda. Se pueden ajustar mientras la inscripción esté abierta."}>
           <Count id="sr" label="Rondas suizas" min={1} max={12} value={f.swiss_rounds} onValue={(n) => set("swiss_rounds", n)} unit="rondas"
             hint={recRounds ? `Recomendado: ${recRounds}` : undefined} />
+          <Toggle checked={f.auto_rounds ?? false} onChange={(v) => set("auto_rounds", v)} label="Ajustar a los inscritos al empezar"
+            desc="Si llegan pocos, al empezar bajan las rondas (y el top cut si no alcanza) y avisamos a todos por aviso y correo. Nunca suben." />
         </Card>
       )}
       {f.format === "swiss_topcut" && (
@@ -588,7 +584,16 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
         <h3 style={{ fontSize: 20 }}>{f.name || "Sin nombre"}</h3>
         <span className="sm">{CATEGORY[f.category]?.label} · {dateText} · {f.capacity} lugares{f.invite_only ? " · solo con invitación" : ""}</span>
       </section>
-      <RulesList items={ruleItems} />
+      <TournamentGuide guide={tournamentGuide({
+        format: f.format, swiss_rounds: f.swiss_rounds, top_cut: f.format === "swiss_topcut" ? f.top_cut : 0, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of,
+        deck_policy: f.deck_policy, restrictions: f.restrictions as Record<string, unknown>,
+        pace: { kind: f.pace, windowHours: f.windowHours, fixed: f.fixedTime },
+        starts_at: f.pace === "jornadas" && f.sessions[0]?.startsAt ? new Date(f.sessions[0].startsAt).toISOString() : f.starts_at ? new Date(f.starts_at).toISOString() : null,
+        round_minutes: f.round_minutes ? Number(f.round_minutes) : null, noshow_minutes: f.noshow_minutes, confirm_minutes: f.confirm_minutes ? Number(f.confirm_minutes) : null,
+        checkin_minutes: f.checkin_minutes, auto_advance: f.auto_advance, auto_rounds: f.auto_rounds, group_count: f.group_count, group_advance: f.group_advance,
+        category: f.category, capacity: f.capacity, prize_list: f.prize_list, prize_hours: f.prize_hours, prizes: f.prizes,
+        event_badge: f.event_badge?.name.trim() ? { name: f.event_badge.name.trim(), premium_top: 4 } : null,
+      })} open={["calendario"]} />
       <section className="box n4 fcard" style={{ boxShadow: "inset 0 0 0 2px var(--warn)" }}>
         <div className="row warn" style={{ gap: 8 }}><Icon name="warn" size={18} /><b>Al publicar ya no podrás cambiar</b></div>
         <ul className="sm" style={{ margin: 0, paddingLeft: 18 }}>

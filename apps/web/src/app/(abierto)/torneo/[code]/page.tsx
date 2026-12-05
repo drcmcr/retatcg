@@ -9,10 +9,11 @@ import { Icon } from "@/components/Icon";
 import { Identicon } from "@/components/Identicon";
 import { Empty, Status, TopBar } from "@/components/ui";
 import { PendingTables } from "@/components/PendingTables";
-import { RulesList } from "@/components/Rules";
+import { TournamentGuide } from "@/components/TournamentGuide";
+import { tournamentGuide } from "@/lib/guide";
 import { effectiveDeckPolicy, tournamentRules } from "@/lib/rules";
 import { getMe } from "@/lib/auth";
-import { CATEGORY, DECK_LABEL, PACE_LABEL, formatLabel } from "@/lib/game";
+import { CATEGORY, PACE_LABEL, formatLabel } from "@/lib/game";
 import { fmtDateTime, fmtTime } from "@/lib/format";
 import { RANK_NAMES } from "@/lib/ranks";
 import { describeRestrictions } from "@/lib/restrictions";
@@ -104,25 +105,16 @@ export default async function Torneo({ params, searchParams }: { params: Promise
       <div key={tab} className="col cascade" style={{ gap: 14 }}>
       {tab === "info" && (
         <div className="col" style={{ gap: 6 }}>
-          <div style={{ marginBottom: 10 }}><RulesList items={ruleItems} /></div>
+          <div style={{ marginBottom: 10 }}><TournamentGuide guide={tournamentGuide(t, rounds)} /></div>
+          <Link href={`/torneo/${t.code}/reglas`} className="link sm" style={{ padding: 0, marginBottom: 8 }}>Abrir las reglas en su propia página (para compartir)</Link>
           {[
-            ["Formato", formatLabel(t)],
-            ["Ritmo", t.pace.kind === "ventana" ? `Por ventana · ${t.pace.windowHours} h por ronda` : t.pace.kind === "jornadas" ? `${t.pace.sessions?.length ?? 0} jornadas` : `En vivo · check-in ${t.checkin_minutes} min antes`],
-            ["Regla de mazo", DECK_LABEL[effPolicy]],
-            ["Restricciones", rest.length ? rest.join(". ") : "Ninguna"],
-            ["Rango mínimo", t.min_rank ? RANK_NAMES[t.min_rank] : "Ninguno"],
             ["Cupo", `${taken} / ${t.capacity}`],
+            ["Rango mínimo", t.min_rank ? RANK_NAMES[t.min_rank] : "Ninguno"],
           ].map(([k, v]) => (
             <div key={k} className="row between sm" style={{ alignItems: "flex-start", gap: 16 }}>
               <span>{k}</span><b style={{ color: "var(--ink)", textAlign: "right" }}>{v}</b>
             </div>
           ))}
-          {t.pace.kind === "jornadas" && (
-            <div className="col" style={{ marginTop: 8 }}>
-              <span className="lbl">Jornadas</span>
-              {t.pace.sessions?.map((s, i) => <span key={i} className="sm">{fmtDateTime(s.startsAt)} · rondas {s.rounds.join(", ")}</span>)}
-            </div>
-          )}
           {t.notes && <p className="sm" style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>{t.notes}</p>}
           {t.event_badge && (
             <section className="col" style={{ gap: 8, marginTop: 10 }} aria-labelledby="insignia-ex">
