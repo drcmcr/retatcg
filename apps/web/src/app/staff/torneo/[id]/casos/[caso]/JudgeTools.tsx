@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { addSanction, judgeMessage, resolveCase } from "@/actions/staff";
+import { addSanction, judgeMessage, resolveCase, staffExpel } from "@/actions/staff";
 import { useAction } from "@/components/client";
 
 const TEMPLATES = [
@@ -13,7 +13,32 @@ const SANCTIONS: [string, string, number, number][] = [
   ["advertencia", "Advertencia", 0, 0], ["perdida_encuentro", "Pérdida del encuentro · −20 PR", -20, 0], ["suspension", "Suspensión 14 días · −40 PR", -40, 14],
 ];
 
-export function JudgeTools({ caseId, tournamentId, resolved, players }: { caseId: number; tournamentId: string; resolved: boolean; players: { id: string; name: string }[] }) {
+/** Expulsar del torneo: un solo paso con confirmación. */
+function ExpelBox({ caseId, players, suggestReason }: { caseId: number; players: { regId: string; name: string }[]; suggestReason: string }) {
+  const [who, setWho] = useState(players[0]?.regId ?? "");
+  const [reason, setReason] = useState(suggestReason);
+  const { run, pending } = useAction();
+  const name = players.find((p) => p.regId === who)?.name ?? "";
+  if (!players.length) return null;
+  return (
+    <div className="box n4 col" style={{ gap: 8, boxShadow: "inset 3px 0 0 var(--err)" }}>
+      <b>Expulsar del torneo</b>
+      <span className="sm">La mesa queda para su rival (si la ronda sigue abierta), sale del torneo sin PR ni medallas, queda una sanción visible y se cierra el caso.</span>
+      <select className="inp" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Jugador a expulsar">{players.map((p) => <option key={p.regId} value={p.regId}>{p.name}</option>)}</select>
+      <input className="inp" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Motivo (lo ve el jugador)" aria-label="Motivo de la expulsión" />
+      <button className="btn d" disabled={pending || !reason.trim() || !who}
+        onClick={() => window.confirm(`¿Expulsar a ${name} del torneo? No se puede deshacer.`) && run(() => staffExpel(who, caseId, reason), { ok: `${name} quedó expulsado.` })}>
+        Expulsar a {name}
+      </button>
+    </div>
+  );
+}
+
+export function JudgeTools({ caseId, tournamentId, resolved, players, expellable = [], suggestReason = "" }: {
+  caseId: number; tournamentId: string; resolved: boolean; players: { id: string; name: string }[];
+  /** Jugadores de la mesa que siguen en el torneo (solo si el torneo no ha terminado). */
+  expellable?: { regId: string; name: string }[]; suggestReason?: string;
+}) {
   const [msg, setMsg] = useState("");
   const [res, setRes] = useState("");
   const [who, setWho] = useState(players[0]?.id ?? "");
@@ -44,6 +69,7 @@ export function JudgeTools({ caseId, tournamentId, resolved, players }: { caseId
         <button className="btn p" disabled={pending || !res.trim()} onClick={() => run(() => resolveCase(caseId, res), { ok: "Caso resuelto." })}>Resolver caso</button>
         <span className="xs">Si pones el resultado de la mesa, el caso se cierra solo con tu motivo.</span>
       </div>}
+      <ExpelBox caseId={caseId} players={expellable} suggestReason={suggestReason} />
     </>
   );
 }

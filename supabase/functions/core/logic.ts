@@ -100,6 +100,13 @@ function roundClock(t: Row, number: number, bestOf: number, now: number): { star
   return { startsAt: now, endsAt: now + roundMinutes(t, bestOf) * MIN };
 }
 
+/** "sáb 12 dic, 18:00" en hora del centro de México. */
+function deadlineText(ms: number): string {
+  const f = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute}`.replace(/\./g, "");
+}
+
 async function createRound(sql: Sql, t: Row, number: number, stage: "swiss" | "top", pairings: E.Pairing[], seed: string, regs: Map<string, Row>) {
   const bestOf = stage === "top" ? t.top_best_of : t.swiss_best_of;
   const clock = roundClock(t, number, bestOf, Date.now());
@@ -120,8 +127,10 @@ async function createRound(sql: Sql, t: Row, number: number, stage: "swiss" | "t
     const title = bye ? `Ronda ${number}: bye` : `Ronda ${number}: Mesa ${p.table} contra ${label(b)}`;
     // El cambio de formato se avisa en la mesa: el top cut suele jugarse a otra cantidad de partidas.
     const rule = bestOf === 3 ? "al mejor de 3, gana quien gane 2 partidas" : "una sola partida";
+    // Por ventana el aviso dice hasta cuándo hay para jugar.
+    const until = t.pace?.kind === "ventana" ? ` Tienes hasta el ${deadlineText(clock.endsAt)} para jugarla.` : "";
     const body = bye ? "Esta ronda no juegas: sumas la victoria."
-      : stage === "top" ? `${t.name} · ${t.format === "groups" ? "Play offs" : "Top cut"}: ${rule}.` : `${t.name} · ${rule[0]!.toUpperCase()}${rule.slice(1)}.`;
+      : (stage === "top" ? `${t.name} · ${t.format === "groups" ? "Play offs" : "Top cut"}: ${rule}.` : `${t.name} · ${rule[0]!.toUpperCase()}${rule.slice(1)}.`) + until;
     await sql`select public._notify(${a?.user_id ?? null}::uuid, 'ronda', ${title}, ${body}, ${"/mesa/" + m.id})`;
     if (b) await sql`select public._notify(${b.user_id ?? null}::uuid, 'ronda', ${`Ronda ${number}: Mesa ${p.table} contra ${label(a)}`}, ${body}, ${"/mesa/" + m.id})`;
   }
@@ -300,13 +309,21 @@ async function finalizeInTx(tx: Sql, t: Row, actor: string | null) {
     ? E.computeStandings(regs.map((r) => ({ id: r.id, dropped: r.status === "dropped" })), swissRecords, { lotSeed: t.lot_seed })
     : null;
   const topRows = all.rows.filter((m) => m.stage === "top");
-  const placement = finalPlacements(t, regs, swiss, topRows);
+  const placementRaw = finalPlacements(t, regs, swiss, topRows);
   const accountPlayers = regs.filter((r) => r.user_id).length;
   // Rondas suizas que tuvo el torneo: quien lo dejó antes recibe derrota por cada una que no jugó.
   const swissTotal = new Set(all.rows.filter((m) => m.stage === "swiss").map((m) => m.round_id)).size;
   const season: number | null = t.season_id;
   const weekAgo = new Date(new Date(t.started_at ?? Date.now()).getTime() - 7 * 24 * HOUR);
   const finishedAt = new Date();
+  // Expulsados por el juez: el torneo no les da PR ni medallas (motor: tournamentPR con expelled).
+  const expelled = new Set<string>((await tx`
+    select user_id from public.sanctions where tournament_id = ${t.id} and kind = 'expulsion'`).map((x: Row) => x.user_id));
+  // Los expulsados quedan al final de la tabla, en el orden que traían.
+  const placement = new Map<string, number>();
+  const order = [...placementRaw].sort((x, y) => x[1] - y[1]).map(([id]) => id);
+  const isOut = (id: string) => expelled.has(regs.find((r) => r.id === id)?.user_id);
+  [...order.filter((id) => !isOut(id)), ...order.filter(isOut)].forEach((id, i) => placement.set(id, i + 1));
 
   for (const r of regs) {
     const mine = all.rows.filter((m) => m.a === r.id || m.b === r.id);
@@ -347,7 +364,8 @@ async function finalizeInTx(tx: Sql, t: Row, actor: string | null) {
         group by 1`;
       for (const p of previous) prior[p.rival] = p.n;
       const countable = E.countableWins(winsAgainst, prior) + mine.filter((m) => m.b === null).length;
-      const pr = E.tournamentPR({ category: t.category, accountPlayers, wins: countable, losses, draws, placement: place, unplayedRounds: unplayed });
+      const isExpelled = expelled.has(r.user_id);
+      const pr = E.tournamentPR({ category: t.category, accountPlayers, wins: countable, losses, draws, placement: place, unplayedRounds: unplayed, expelled: isExpelled });
       breakdown = { ...pr, victoriasContadas: countable, rondasSinJugar: unplayed };
       const [ps] = await tx`
         insert into public.player_seasons (season_id, user_id) values (${season}, ${r.user_id})
@@ -369,7 +387,7 @@ async function finalizeInTx(tx: Sql, t: Row, actor: string | null) {
         swissLosses: swiss ? mine.filter((m) => m.stage === "swiss" && (m.double_loss || (m.winner && m.winner !== r.id))).length + unplayed : null,
         matches: seasonMatches,
       });
-      fresh = E.newMedals(ps.medals ?? [], history);
+      fresh = isExpelled ? [] : E.newMedals(ps.medals ?? [], history);
       if (fresh.length) {
         await tx`update public.player_seasons set medals = array(select distinct unnest(medals || ${fresh}::text[]))
                  where season_id = ${season} and user_id = ${r.user_id}`;
@@ -458,13 +476,17 @@ async function resolveWindowRound(tx: Sql, t: Row, round: Row, now: number): Pro
     if (deadline > now || m.b === null) continue;
     const res = E.resolveAtDeadline({
       confirmed: false,
+      reported: m.status === "reported" && !!m.reported_by,
       disputeOpen: false,
       agreedTimeSet: !!m.scheduled_at,
       a: await windowActivity(tx, m, m.a),
       b: await windowActivity(tx, m, m.b),
     });
     const win = Math.ceil(round.best_of / 2);
-    if (res === "victoria_a" || res === "victoria_b") {
+    if (res === "reportado") {
+      // Uno reportó y el rival no alcanzó a confirmar: vale el marcador reportado.
+      await tx`select public._confirm(${m.id}::uuid, 'auto')`;
+    } else if (res === "victoria_a" || res === "victoria_b") {
       await tx`update public.matches set games_a = ${res === "victoria_a" ? win : 0}, games_b = ${res === "victoria_b" ? win : 0},
                game_draws = 0, double_loss = false where id = ${m.id}`;
       await tx`select public._confirm(${m.id}::uuid, 'plazo')`;

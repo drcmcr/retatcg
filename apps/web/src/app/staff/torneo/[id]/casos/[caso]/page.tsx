@@ -60,7 +60,9 @@ export default async function Caso({ params }: { params: Promise<{ id: string; c
           {m && m.b && round && m.status !== "confirmed" && (
             <ResultForm matchId={m.id} a={regName(byId.get(m.a))} b={regName(byId.get(m.b))} bestOf={round.best_of} stage={round.stage} current={{ a: m.games_a, b: m.games_b, d: m.game_draws, dl: m.double_loss, status: m.status }} />
           )}
-          <JudgeTools caseId={c.id} tournamentId={t.id} resolved={c.status === "resolved"} players={players.filter((p) => p?.user_id).map((p) => ({ id: p!.user_id!, name: regName(p) }))} />
+          <JudgeTools caseId={c.id} tournamentId={t.id} resolved={c.status === "resolved"} players={players.filter((p) => p?.user_id).map((p) => ({ id: p!.user_id!, name: regName(p) }))}
+            expellable={["registration", "running"].includes(t.status) ? players.filter((p) => p && ["registered", "checked_in"].includes(p.status)).map((p) => ({ regId: p!.id, name: regName(p) })) : []}
+            suggestReason={c.kind === "carta_prohibida" ? `Jugó una carta prohibida (${(((t.restrictions ?? {}) as { bannedCards?: string[] }).bannedCards ?? []).join(", ")}).` : ""} />
         </div>
       </div>
     </>

@@ -29,6 +29,8 @@ type Props = {
   /** Desde cuándo quien sí llegó puede reclamar la victoria por ausencia (null = decide el juez). */
   noShowAt: string | null;
   roundActive: boolean;
+  /** Cartas prohibidas del torneo: si hay, se puede llamar al juez por ese motivo. */
+  banned: string[];
 };
 
 /** Reclamar victoria por ausencia: aparece al llegar y se activa cuando se cumple el tiempo del torneo. */
@@ -202,7 +204,7 @@ export function MesaClient(p: Props) {
               <>
                 <b className="t2">Llamar al juez</b>
                 <div className="list">
-                  {([["ausente", "Mi rival no se presenta", "clock"], ["conducta", "Problema de conducta", "flag"], ["juez", "Otra cosa", "judge"]] as const).map(([k, l, ic]) => (
+                  {([["ausente", "Mi rival no se presenta", "clock"], ...(p.banned.length ? [["carta_prohibida", "Mi rival usó una carta prohibida", "ban"] as const] : []), ["conducta", "Problema de conducta", "flag"], ["juez", "Otra cosa", "judge"]] as const).map(([k, l, ic]) => (
                     <button key={k} className="li n4" disabled={pending} onClick={() => run(() => callJudge(m.id, k), { ok: "Avisamos al juez. Te responde en el caso.", then: (id) => { setSheet(null); if (id) window.location.assign(`/caso/${id}`); } })}>
                       <Icon name={ic} size={20} /><span className="grow">{l}</span>
                     </button>

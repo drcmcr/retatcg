@@ -10,7 +10,8 @@ import { rankFromPR } from "@/lib/game";
 import { loadRegs, loadRounds, loadTournament, regName, standings } from "@/lib/tournament";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PendingTables } from "@/components/PendingTables";
-import { bestOfText, deckRuleText, effectiveDeckPolicy } from "@/lib/rules";
+import { bestOfText, deckRuleText, effectiveDeckPolicy, reportOnly } from "@/lib/rules";
+import { declaresByPick } from "@/lib/restrictions";
 import { MesaClient } from "./MesaClient";
 
 export const metadata = { title: "Mi mesa" };
@@ -22,6 +23,7 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
   const { data: m } = await supabase.from("matches").select("*").eq("id", id).maybeSingle();
   if (!m) notFound();
   const t = (await loadTournament(m.tournament_id))!;
+  const banned = ((t.restrictions ?? {}) as { bannedCards?: string[] }).bannedCards ?? [];
   const [regs, { rounds, matches }] = await Promise.all([loadRegs(t.id), loadRounds(t.id)]);
   const round = rounds.find((r) => r.id === m.round_id)!;
   const byId = new Map(regs.map((r) => [r.id, r]));
@@ -150,7 +152,8 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
       </Reveal>
       <div className="box n4 col" style={{ gap: 4, boxShadow: "inset 3px 0 0 var(--cyan)" }} role="note">
         <b style={{ color: "var(--ink)" }}>{round.stage === "top" ? "Top cut · " : ""}{bestOfText(round.best_of).replace(/^./, (c) => c.toUpperCase())}.</b>
-        <span className="sm">{deckRuleText(effectiveDeckPolicy(t))}</span>
+        <span className="sm">{deckRuleText(effectiveDeckPolicy(t), declaresByPick(t.restrictions), reportOnly(t.restrictions))}</span>
+        {banned.length > 0 && <span className="sm"><b style={{ color: "var(--ink)" }}>Prohibidas:</b> {banned.join(", ")}.</span>}
       </div>
       <MesaClient
         match={{ id: m.id, status: m.status, side, table: m.table_no, gamesA: m.games_a, gamesB: m.games_b, draws: m.game_draws, reportedBy: m.reported_by, myReg: mineReg?.id ?? null, scheduledAt: m.scheduled_at, proposedAt: m.proposed_at, proposedBy: m.proposed_by, aCheckin: m.a_checkin_at, bCheckin: m.b_checkin_at }}
@@ -165,6 +168,7 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         confirmMinutes={t.confirm_minutes ?? (t.pace.kind === "ventana" ? 60 : 5)}
         noShowAt={t.noshow_minutes && t.pace.kind !== "ventana" ? new Date(new Date(round.started_at).getTime() + pausedMs(round.paused_total) + t.noshow_minutes * 60_000).toISOString() : null}
         roundActive={round.status === "active"}
+        banned={banned}
       />
       <p className="xs" style={{ textAlign: "center" }}>{t.name} · {fmtDateTime(round.started_at)}</p>
     </main>

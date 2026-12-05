@@ -13,7 +13,7 @@ export async function reportDisconnect(matchId: string, who: "yo" | "rival", ret
   return callRpc<string>("report_disconnect", { p_match: matchId, p_who: who, p_returned: returned });
 }
 export async function claimNoShow(matchId: string) { return callRpc("claim_no_show", { p_match: matchId }); }
-export async function callJudge(matchId: string, kind: "ausente" | "conducta" | "juez") { return callRpc<number>("call_judge", { p_match: matchId, p_kind: kind }); }
+export async function callJudge(matchId: string, kind: "ausente" | "conducta" | "juez" | "carta_prohibida") { return callRpc<number>("call_judge", { p_match: matchId, p_kind: kind }); }
 export async function caseReply(caseId: number, code: string, attachment?: string) {
   return callRpc("case_reply", { p_case: caseId, p_code: code, p_attachment: attachment ?? null });
 }

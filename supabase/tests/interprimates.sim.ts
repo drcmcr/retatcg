@@ -160,7 +160,9 @@ it("simula Interprimates Multiversos completo", { timeout: 600_000 }, async () =
   const bo = await tryAs(org, (tx) => tx`select public.update_tournament(${tid}, ${sql.json({ swiss_best_of: 1 })})`);
   check("No deja cambiar Bo3 a Bo1 con la inscripción abierta", !!bo && /partidas/.test(bo), bo);
   const decks = await tryAs(org, (tx) => tx`select public.update_tournament(${tid}, ${sql.json({ restrictions: { allowedArchetypes: DECKS.slice(0, 5) } })})`);
-  check("No deja cambiar la lista de mazos con la inscripción abierta", !!decks, decks);
+  check("Sin mazos registrados, la lista de mazos se puede ajustar con la inscripción abierta", decks === null, decks);
+  check("Cambiar las reglas de mazo avisa a los inscritos", (await notes(users.get("lunaverde")!, "Cambiaron las reglas de mazo%")).length === 1);
+  await as(org, (tx) => tx`select public.update_tournament(${tid}, ${sql.json({ restrictions: { allowedArchetypes: DECKS } })})`);
 
   // ───────────── 4. Mazos de la ronda 1 ─────────────
   area = "Mazos";
@@ -181,6 +183,8 @@ it("simula Interprimates Multiversos completo", { timeout: 600_000 }, async () =
   check("Con lista no llegan avisos de mazos por revisar al staff", deckNotes === 0, deckNotes);
   const pendingReview = (await sql`select count(*)::int n from public.deck_declarations where tournament_id = ${tid} and status = 'unreviewed'`)[0]!.n;
   check("Ningún mazo queda pendiente de revisión", pendingReview === 0, pendingReview);
+  const locked = await tryAs(org, (tx) => tx`select public.update_tournament(${tid}, ${sql.json({ restrictions: { allowedArchetypes: DECKS.slice(0, 5) } })})`);
+  check("Con mazos ya registrados la lista ya no se puede cambiar", !!locked && /mazos registrados/.test(locked), locked);
   // Recordatorio de mazo 24 h antes a quien no declaró.
   const reminders = await sql`select public._deck_reminders(${new Date(Date.parse(config.starts_at) - 20 * 3_600_000)}) as n`;
   check("Recordatorio de mazo solo a los que no declararon (3)", reminders[0]!.n === 3, reminders[0]!.n);

@@ -27,6 +27,11 @@ describe("rankFromPR", () => {
 });
 
 describe("tournamentPR", () => {
+  it("el expulsado no suma PR", () => {
+    const r = tournamentPR({ category: "comunitario", accountPlayers: 12, wins: 3, losses: 0, draws: 0, placement: 9, expelled: true });
+    expect(r.eligible).toBe(false);
+    expect(r.total).toBe(0);
+  });
   it("reproduce el ejemplo de la pantalla de subida de rango (+80)", () => {
     const r = tournamentPR({ category: "comunitario", accountPlayers: 12, wins: 4, losses: 1, draws: 0, placement: 4 });
     expect(r).toMatchObject({ eligible: true, wins: 60, losses: -5, placementBonus: 25, total: 80 });

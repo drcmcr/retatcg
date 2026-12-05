@@ -1169,7 +1169,7 @@ describe("recordatorio para empezar", () => {
     const org = await newUser("org_reloj");
     await sql`insert into public.platform_roles (user_id, role) values (${org}, 'organizer')`;
     const t = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
-      name: "Copa Reloj", category: "casual", format: "swiss", swiss_rounds: 1, pace: { kind: "ventana", windowHours: 24 },
+      name: "Copa Reloj", category: "casual", format: "swiss", swiss_rounds: 1, pace: { kind: "en_vivo" },
       starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
     })}) as id`))[0]!.id;
     const count = async (title: string) => (await sql`select count(*)::int n from public.notifications where user_id = ${org} and title like ${title}`)[0]!.n;
@@ -1191,6 +1191,25 @@ describe("recordatorio para empezar", () => {
     await sql`select public._start_reminders()`;
     expect(await count("Copa Reloj sigue sin empezar")).toBe(1);
     expect(await count("Es hora de empezar Copa Reloj")).toBe(1);
+  });
+
+  it("por ventana empieza solo: no pide tocar Empezar y solo avisa si no pudo empezar", async () => {
+    const org = await newUser("org_ventana_sola");
+    await sql`insert into public.platform_roles (user_id, role) values (${org}, 'organizer')`;
+    const t = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Sola", category: "casual", format: "swiss", swiss_rounds: 1, pace: { kind: "ventana", windowHours: 24 },
+      starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    })}) as id`))[0]!.id;
+    const count = async (title: string) => (await sql`select count(*)::int n from public.notifications where user_id = ${org} and title like ${title}`)[0]!.n;
+    await as(org, (tx) => tx`select public.publish_tournament(${t})`);
+    await sql`select public._start_reminders()`;
+    await sql`update public.tournaments set starts_at = now() - interval '1 minute' where id = ${t}`;
+    await sql`select public._start_reminders()`;
+    expect(await count("%Copa Sola%")).toBe(0);
+    await sql`update public.tournaments set starts_at = now() - interval '6 minutes' where id = ${t}`;
+    await sql`select public._start_reminders()`;
+    await sql`select public._start_reminders()`;
+    expect(await count("Copa Sola no pudo empezar solo")).toBe(1);
   });
 });
 

@@ -9,7 +9,7 @@ import { CaseReply } from "./CaseReply";
 
 export const metadata = { title: "Caso" };
 
-const KIND: Record<string, string> = { marcador: "Marcador distinto", ausente: "Rival ausente", desconexion: "Desconexión", conducta: "Conducta", juez: "Llamada al juez", plazo: "Plazo vencido", premio: "Premio no recibido" };
+const KIND: Record<string, string> = { marcador: "Marcador distinto", ausente: "Rival ausente", desconexion: "Desconexión", conducta: "Conducta", juez: "Llamada al juez", plazo: "Plazo vencido", premio: "Premio no recibido", carta_prohibida: "Carta prohibida" };
 const CODE: Record<string, string> = { envio_captura: "Envío la captura", no_tengo_captura: "No tengo captura", entendido: "Entendido", sigo_esperando: "Sigo esperando" };
 
 export default async function Caso({ params }: { params: Promise<{ id: string }> }) {

@@ -70,7 +70,7 @@ export function formatLabel(t: { format: string; swiss_rounds: number; top_cut: 
   return t.format === "swiss_topcut" ? `${swiss} · top ${t.top_cut} Bo${t.top_best_of}` : swiss;
 }
 
-export const CASE_KIND: Record<string, string> = { marcador: "Marcador", ausente: "Rival ausente", desconexion: "Desconexión", conducta: "Conducta", juez: "Llamada al juez", plazo: "Plazo vencido", premio: "Premio no recibido" };
+export const CASE_KIND: Record<string, string> = { marcador: "Marcador", ausente: "Rival ausente", desconexion: "Desconexión", conducta: "Conducta", juez: "Llamada al juez", plazo: "Plazo vencido", premio: "Premio no recibido", carta_prohibida: "Carta prohibida" };
 
 type LockFields = { category: string; format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number; deck_policy: string; restrictions?: Record<string, unknown> | null };
 

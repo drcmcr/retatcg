@@ -59,6 +59,11 @@ export function rankFromPR(pr: number, leaderboardPosition?: number): RankInfo {
 
 export interface TournamentPRInput {
   category: TournamentCategory;
+  /**
+   * Lo expulsó el juez (p. ej. por jugar una carta prohibida): el torneo no le da PR ni medallas.
+   * La penalización, si la hay, va en la sanción.
+   */
+  expelled?: boolean;
   /** Jugadores con cuenta en el torneo (los invitados no cuentan). */
   accountPlayers: number;
   /** Victorias que cuentan para PR (ya filtradas con `countableWins`); los byes cuentan como victoria. */
@@ -91,6 +96,7 @@ export function tournamentPR(input: TournamentPRInput): PRBreakdown {
   const multiplier = PR_RULES.multiplier[input.category];
   const base = { wins: 0, losses: 0, draws: 0, unplayed: 0, placementBonus: 0, multiplier, total: 0 };
   if (multiplier === 0) return { ...base, eligible: false, reason: "Los torneos casuales no dan PR." };
+  if (input.expelled) return { ...base, eligible: false, reason: "Expulsado del torneo: no suma PR ni medallas." };
   if (input.accountPlayers < PR_RULES.minAccountPlayers) {
     return { ...base, eligible: false, reason: `Se necesitan al menos ${PR_RULES.minAccountPlayers} jugadores con cuenta.` };
   }

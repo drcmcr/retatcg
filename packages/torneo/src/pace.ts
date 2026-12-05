@@ -31,6 +31,8 @@ export const WINDOW = {
   /** Bloques de disponibilidad. */
   slotMinutes: 60,
   reminderBefore: 15,
+  /** Aviso a las mesas que siguen sin jugar cuando faltan estas horas para el cierre. */
+  deadlineReminderHours: 6,
   /** Tolerancia para presentarse a la hora acordada. */
   tableTolerance: 10,
   /** Tiempo del rival para confirmar un reporte. */
@@ -85,13 +87,15 @@ export type WindowResolution = "reportado" | "victoria_a" | "victoria_b" | "derr
 /** Qué pasa con una mesa cuando vence el plazo de la ronda. */
 export function resolveAtDeadline(t: {
   confirmed: boolean;
+  /** Uno ya reportó y el rival no alcanzó a confirmar: vale el marcador reportado. */
+  reported?: boolean;
   disputeOpen: boolean;
   agreedTimeSet: boolean;
   a: WindowActivity;
   b: WindowActivity;
 }): WindowResolution {
   if (t.disputeOpen) return "juez";
-  if (t.confirmed) return "reportado";
+  if (t.confirmed || t.reported) return "reportado";
   const a = isActive(t.a, t.agreedTimeSet);
   const b = isActive(t.b, t.agreedTimeSet);
   if (a && !b) return "victoria_a";

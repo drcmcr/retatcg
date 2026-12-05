@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { WINDOW,
   bracketFeed,
   canCloseEarly,
   computeStandings,
@@ -40,6 +40,13 @@ describe("ritmo por ventana", () => {
     expect(resolveAtDeadline({ ...base, a: idle, b: idle })).toBe("derrota_doble");
     expect(resolveAtDeadline({ ...base, a: marked, b: marked })).toBe("juez");
     expect(resolveAtDeadline({ ...base, disputeOpen: true, confirmed: true, a: marked, b: marked })).toBe("juez");
+  });
+
+  it("un reporte sin confirmar al cierre vale (aunque nadie haya marcado actividad)", () => {
+    const base = { confirmed: false, disputeOpen: false, agreedTimeSet: false };
+    expect(resolveAtDeadline({ ...base, reported: true, a: idle, b: idle })).toBe("reportado");
+    expect(resolveAtDeadline({ ...base, reported: true, agreedTimeSet: true, a: idle, b: idle })).toBe("reportado");
+    expect(resolveAtDeadline({ ...base, reported: true, disputeOpen: true, a: idle, b: idle })).toBe("juez");
   });
 
   it("con hora acordada solo cuenta haber llegado", () => {
@@ -113,5 +120,12 @@ describe("completar jornadas", () => {
   });
   it("si ya están todas, no cambia nada", () => {
     expect(completeSessions(s, 4).map((x) => x.rounds)).toEqual([[1, 2], [3, 4]]);
+  });
+});
+
+describe("avisos por ventana", () => {
+  it("el aviso de plazo llega con tiempo para jugar y antes del cierre", () => {
+    expect(WINDOW.deadlineReminderHours).toBeGreaterThan(1);
+    expect(WINDOW.deadlineReminderHours).toBeLessThan(WINDOW.defaultHours / 2);
   });
 });

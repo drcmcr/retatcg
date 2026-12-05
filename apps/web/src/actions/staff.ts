@@ -64,6 +64,8 @@ export async function staffMatch(matchId: string, action: "recordar" | "extender
 export async function setResult(matchId: string, a: number, b: number, d: number, doubleLoss: boolean, reason: string) {
   return callRpc("staff_set_result", { p_match: matchId, p_games_a: a, p_games_b: b, p_draws: d, p_double_loss: doubleLoss, p_reason: reason });
 }
+/** Expulsa del torneo en un paso: la mesa para el rival, sale del torneo, sanción visible y caso resuelto. */
+export async function staffExpel(regId: string, caseId: number | null, reason: string) { return callRpc("staff_expel", { p_registration: regId, p_case: caseId, p_reason: reason }); }
 export async function staffNoShow(matchId: string, absentRegId: string) { return callRpc("staff_no_show", { p_match: matchId, p_absent: absentRegId }); }
 export async function judgeMessage(caseId: number, body: string) { return callRpc("judge_message", { p_case: caseId, p_body: body }); }
 export async function resolveCase(caseId: number, resolution: string) { return callRpc("resolve_case", { p_case: caseId, p_resolution: resolution }); }
