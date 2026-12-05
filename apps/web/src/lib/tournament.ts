@@ -6,7 +6,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 export type T = {
   id: string; code: string; name: string; club: string | null; category: string; status: string; format: string;
   swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number;
-  pace: { kind: string; windowHours?: number; sessions?: { startsAt: string; rounds: number[] }[] };
+  pace: { kind: string; windowHours?: number; fixed?: boolean; sessions?: { startsAt: string; rounds: number[] }[] };
   deck_policy: string; restrictions: Record<string, unknown>; capacity: number; starts_at: string; checkin_minutes: number;
   min_rank: number; confirm_minutes: number | null; round_minutes: number | null; prizes: string | null; prize_list: Prize[]; prize_hours: number; auto_advance: boolean; noshow_minutes: number | null; notes: string | null; invite_only: boolean; priority_hours: number; registration_opened_at: string | null; event_badge: { name: string; subtitle: string | null; design?: string | null } | null; announcement: string | null; announcement_at: string | null;
   lot_seed: string; stage: string | null; current_round: number; organizer_id: string; season_id: number | null;
@@ -19,6 +19,8 @@ export type Match = {
   game_draws: number; double_loss: boolean; winner: string | null; reported_by: string | null; reported_at: string | null;
   confirmed_how: string | null; scheduled_at: string | null; proposed_at: string | null; proposed_by: string | null; extension_hours: number;
   a_checkin_at: string | null; b_checkin_at: string | null;
+  /** Mesa sin resultado al cierre (ventana): respuestas y hora límite. */
+  answer_a?: string | null; answer_b?: string | null; answers_due_at?: string | null;
 };
 
 export async function loadTournamentByCode(code: string) {

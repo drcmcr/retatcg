@@ -9,7 +9,15 @@ import { eliminationRounds } from "./structure";
 export type Pace =
   | { kind: "en_vivo" }
   | { kind: "jornadas"; sessions: readonly Session[] }
-  | { kind: "ventana"; windowHours: number };
+  | {
+      kind: "ventana";
+      windowHours: number;
+      /**
+       * Ronda diaria a hora fija: cada ronda sale a la hora de inicio del torneo y cierra a esa misma hora
+       * del día siguiente; nada se adelanta aunque todas las mesas terminen antes.
+       */
+      fixed?: boolean;
+    };
 
 export interface Session {
   /** Inicio de la jornada (ms desde epoch). */
@@ -39,6 +47,10 @@ export const WINDOW = {
   autoConfirm: 60,
   /** Extensión máxima que el organizador puede dar a una mesa. */
   maxExtensionHours: 24,
+  /** Hora fija: si una ronda sale tarde (p. ej. por mesas sin resultado), cierra en el siguiente horario que deje al menos estas horas. */
+  fixedMinHours: 12,
+  /** Mesa sin resultado al cierre con los dos activos: tiempo para que cada jugador diga qué pasó. */
+  answerMinutes: 60,
 } as const;
 
 const HOUR = 3_600_000;
@@ -157,4 +169,56 @@ export function completeSessions<S extends { rounds: readonly number[] }>(sessio
   for (let r = last + 1; r <= totalRounds; r++) extra.push(r);
   if (!extra.length) return sessions.map((s) => ({ ...s, rounds: [...s.rounds] }));
   return sessions.map((s, i) => (i === sessions.length - 1 ? { ...s, rounds: [...s.rounds, ...extra] } : { ...s, rounds: [...s.rounds] }));
+}
+
+/**
+ * Hora fija: cierre de una ronda que sale en `releasedAt`. Los cierres caen siempre en la hora de inicio del
+ * torneo (inicio + n plazos); se toma el primero que deje al menos `WINDOW.fixedMinHours` para jugar.
+ */
+export function fixedRoundDeadline(startsAt: number, windowHours: number, releasedAt: number, minHours: number = WINDOW.fixedMinHours): number {
+  const step = windowHours * HOUR;
+  const earliest = releasedAt + minHours * HOUR;
+  const n = Math.max(1, Math.ceil((earliest - startsAt) / step));
+  return startsAt + n * step;
+}
+
+/** ¿Ya puede salir la siguiente ronda por ventana? Con hora fija, nunca antes del cierre de la ronda. */
+export function canReleaseNextRound(t: { fixed: boolean; allConfirmed: boolean; now: number; roundEndsAt: number }): boolean {
+  if (!t.allConfirmed) return false;
+  return !t.fixed || t.now >= t.roundEndsAt;
+}
+
+/** Lo que dice cada jugador de una mesa que llegó al cierre sin resultado (los dos estuvieron activos). */
+export type UnplayedAnswer = "gane" | "perdi" | "no_jugamos";
+
+export interface UnplayedResolution {
+  /** Quién se lleva la mesa; "empate" solo en suizo. */
+  outcome: "a" | "b" | "empate";
+  /** Se contradijeron: el resultado es provisional y el juez lo revisa después (puede sancionar, no cambiarlo). */
+  review: boolean;
+  /** De dónde salió el resultado. */
+  how: "acuerdo" | "uno_respondio" | "sin_respuesta" | "contradiccion";
+}
+
+/**
+ * Mesa sin resultado al cierre: se decide con lo que respondan en `WINDOW.answerMinutes`.
+ * - Coinciden → ese resultado. Responde solo uno → cuenta lo que dijo.
+ * - Nadie dice quién ganó (no responden o "no jugamos") → empate en suizo; en top pasa el mejor sembrado.
+ * - Se contradicen (incluye "gané" contra "no jugamos") → empate provisional en suizo o mejor sembrado en top,
+ *   y revisión del juez. Ninguna salida premia no jugar: por eso no se usa la tabla en el suizo.
+ */
+export function resolveUnplayed(t: { stage: "swiss" | "top"; a: UnplayedAnswer | null; b: UnplayedAnswer | null; betterSeed: "a" | "b" }): UnplayedResolution {
+  const claim = (side: "a" | "b", x: UnplayedAnswer | null): "a" | "b" | "none" | null =>
+    x === null ? null : x === "no_jugamos" ? "none" : x === "gane" ? side : side === "a" ? "b" : "a";
+  const ca = claim("a", t.a);
+  const cb = claim("b", t.b);
+  const fallback = t.stage === "top" ? t.betterSeed : "empate";
+  // Responde solo uno: cuenta lo que dijo.
+  if (ca === null || cb === null) {
+    const one = ca ?? cb;
+    if (one === null || one === "none") return { outcome: fallback, review: false, how: one === null ? "sin_respuesta" : "uno_respondio" };
+    return { outcome: one, review: false, how: "uno_respondio" };
+  }
+  if (ca === cb) return ca === "none" ? { outcome: fallback, review: false, how: "acuerdo" } : { outcome: ca, review: false, how: "acuerdo" };
+  return { outcome: fallback, review: true, how: "contradiccion" };
 }

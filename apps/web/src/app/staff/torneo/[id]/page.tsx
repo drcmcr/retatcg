@@ -34,6 +34,8 @@ export default async function Control({ params }: { params: Promise<{ id: string
   const checked = regs.filter((r) => r.status === "checked_in").length;
   const registered = regs.filter((r) => ["registered", "checked_in"].includes(r.status)).length;
   const autoOn = t.auto_advance && t.pace.kind !== "ventana";
+  // Ronda diaria a hora fija: la siguiente ronda no sale antes del cierre.
+  const fixedWait = t.pace.kind === "ventana" && !!t.pace.fixed && !!round?.ends_at && now() < new Date(round.ends_at).getTime();
   const late = round?.ends_at && new Date(round.ends_at).getTime() < now();
   const order = (s: string) => ["disputed", "reported", "pending", "scheduled", "playing", "confirmed"].indexOf(s);
   const sorted = [...current].sort((a, b) => order(a.status) - order(b.status) || a.table_no - b.table_no);
@@ -184,7 +186,8 @@ export default async function Control({ params }: { params: Promise<{ id: string
                     : "Sale sola en menos de 1 minuto si no hay casos abiertos."}
                 </span>
               )}
-              <ActionButton action={nextRound} args={[t.id, round.number]} disabled={pending > 0} ok="Listo.">
+              {fixedWait && <span className="hint" role="status"><Icon name="cal" size={15} />Ronda diaria a hora fija: la siguiente sale sola el {fmtDateTime(round.ends_at!)}.</span>}
+              <ActionButton action={nextRound} args={[t.id, round.number]} disabled={pending > 0 || fixedWait} ok="Listo.">
                 {autoOn && !round.auto_hold && !pending ? "Ya: " : ""}{round.stage === "swiss" && round.number >= t.swiss_rounds ? (t.format === "swiss_topcut" ? "Empezar top cut" : t.format === "groups" ? "Empezar play offs" : "Terminar torneo") : current.length === 1 && round.stage === "top" ? "Terminar torneo" : `Emparejar ronda ${round.number + 1}`}
               </ActionButton>
               {autoOn && (

@@ -170,7 +170,8 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
   const recRounds = recommendedSwissRounds(f.expected);
   const ruleItems = tournamentRules({
     format: f.format, swiss_rounds: f.swiss_rounds, top_cut: f.format === "swiss_topcut" ? f.top_cut : 0, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of,
-    deck_policy: f.deck_policy, restrictions: f.restrictions as Record<string, unknown>, pace: { kind: f.pace, windowHours: f.windowHours },
+    deck_policy: f.deck_policy, restrictions: f.restrictions as Record<string, unknown>, pace: { kind: f.pace, windowHours: f.windowHours, fixed: f.fixedTime },
+    starts_at: f.starts_at ? new Date(f.starts_at).toISOString() : null,
     round_minutes: f.round_minutes ? Number(f.round_minutes) : null, noshow_minutes: f.noshow_minutes, auto_advance: f.auto_advance,
     group_count: f.group_count, group_advance: f.group_advance,
   });
@@ -179,7 +180,7 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
   const typed = Math.max(0, ...f.sessions.flatMap((s) => s.rounds.split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0)));
 
   function payload(): Record<string, unknown> {
-    const pace = f.pace === "ventana" ? { kind: "ventana", windowHours: f.windowHours }
+    const pace = f.pace === "ventana" ? { kind: "ventana", windowHours: f.windowHours, ...(f.fixedTime ? { fixed: true } : {}) }
       : f.pace === "jornadas" ? { kind: "jornadas", sessions: sessionsOf(f).map((s) => ({ startsAt: new Date(s.startsAt).toISOString(), rounds: s.rounds })) }
       : { kind: "en_vivo" };
     const startsAt = f.pace === "jornadas" && f.sessions[0] ? new Date(f.sessions[0].startsAt) : new Date(f.starts_at);
@@ -346,6 +347,8 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
           <>
             <span className="lbl">Plazo por ronda</span>
             <Choice label="Plazo por ronda" value={f.windowHours} onChange={(v) => set("windowHours", v)} options={[{ v: 24, l: "24 horas" }, { v: 48, l: "48 horas" }]} />
+            <Toggle checked={f.fixedTime ?? false} onChange={(v) => set("fixedTime", v)} label="Ronda diaria a hora fija"
+              desc="Cada ronda sale a la hora de inicio y cierra a esa hora del día siguiente. Nada se adelanta aunque todos terminen antes." />
           </>
         )}
         {f.pace === "jornadas" && (

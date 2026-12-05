@@ -427,3 +427,37 @@ Reta es una app independiente, sin afiliación con The Pokémon Company ni Ninte
 `;
   return { subject, preheader, html, text };
 }
+
+// ───────── Mesa sin resultado (ritmo por ventana) ─────────
+
+export function unplayedMail(input: { username: string; siteUrl: string; tournament: string; table: number; matchId: string; dueAt: string; top: boolean }): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const w = when(input.dueAt);
+  const subject = `Tu mesa ${input.table} quedó sin resultado: responde antes de las ${w.time}`;
+  const preheader = "Gané, Perdí o No jugamos. Toma un toque.";
+  const url = `${site}/mesa/${encodeURIComponent(input.matchId)}`;
+  const fallback = input.top ? "pasa el mejor sembrado de la tabla" : "cuenta como empate";
+  const inner = card(
+    label("Mesa sin resultado") +
+    `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">${esc(input.username)}, ¿qué pasó en tu mesa ${input.table}?</h1>` +
+    p(`Se cerró la ronda de ${b(esc(input.tournament))} y tu mesa no tiene resultado. Tienes hasta las ${b(w.time)} (hora del centro de México) para decir qué pasó.`) +
+    button(url, "Responder") +
+    `<div style="height:14px;line-height:14px;font-size:14px;">&nbsp;</div>` +
+    steps([
+      `Toca ${b("Responder")} y elige ${b("Gané")}, ${b("Perdí")} o ${b("No jugamos")}.`,
+      "Si tú y tu rival dicen lo mismo, ese es el resultado. Si solo uno responde, cuenta lo que dijo.",
+      `Si nadie responde, ${fallback}. Si se contradicen, el juez lo revisa.`,
+    ]),
+  );
+  const html = shell(site, subject, preheader, inner, FOOT_TOURNAMENT());
+  const text = `${input.username}, tu mesa ${input.table} de ${input.tournament} quedó sin resultado.
+
+Di qué pasó antes de las ${w.time} (hora del centro de México): Gané, Perdí o No jugamos.
+${url}
+
+Si tú y tu rival dicen lo mismo, ese es el resultado. Si solo uno responde, cuenta lo que dijo.
+Si nadie responde, ${fallback}. Si se contradicen, el juez lo revisa.
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}

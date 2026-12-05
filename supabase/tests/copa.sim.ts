@@ -9,7 +9,7 @@ import { execSync } from "node:child_process";
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { tick } from "../functions/core/logic";
+import { nextRound, tick } from "../functions/core/logic";
 
 const HOST = process.env.PGHOST ?? "/tmp";
 const PORT = process.env.PGPORT ?? "54329";
@@ -98,7 +98,7 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
   const config = {
     name: "Reta Uno: Copa Pioneros", category: "comunitario", format: "swiss_topcut",
     swiss_rounds: 4, top_cut: 4, swiss_best_of: 1, top_best_of: 3,
-    pace: { kind: "ventana", windowHours: 24 },
+    pace: { kind: "ventana", windowHours: 24, fixed: true },
     deck_policy: "libre", restrictions: { bannedCards: ["Darkrai (Malsueño)"], reportOnly: true },
     capacity: 32, checkin_minutes: 30, min_rank: 0, starts_at: startsAt, auto_advance: true, prize_hours: 48, priority_hours: 0,
     prize_list: [
@@ -115,7 +115,7 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
   await as(org, (tx) => tx`select public.publish_tournament(${tid})`);
   const [t0] = await sql`select * from public.tournaments where id = ${tid}`;
   check("Publicado con inscripción abierta", t0!.status === "registration", t0!.status);
-  check("Guarda ventana de 24 h, Bo1 en suizo y Bo3 en top", t0!.pace.kind === "ventana" && t0!.pace.windowHours === 24 && t0!.swiss_best_of === 1 && t0!.top_best_of === 3);
+  check("Guarda ventana de 24 h a hora fija, Bo1 en suizo y Bo3 en top", t0!.pace.kind === "ventana" && t0!.pace.windowHours === 24 && t0!.pace.fixed === true && t0!.swiss_best_of === 1 && t0!.top_best_of === 3);
   check("Guarda mazo sin registro con Darkrai prohibido", t0!.restrictions.reportOnly === true && t0!.restrictions.bannedCards[0] === "Darkrai (Malsueño)");
   step("Torneo creado", { codigo: t0!.code, inicio: startsAt });
 
@@ -153,8 +153,8 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
   const playing = (await sql`select count(*)::int n from public.registrations where tournament_id = ${tid} and status = 'checked_in'`)[0]!.n;
   check("Todos los inscritos entran sin check-in (ventana)", playing === N, playing);
   const [r1] = await sql`select * from public.rounds where tournament_id = ${tid} and number = 1`;
-  const hours = (Date.parse(r1!.ends_at) - Date.parse(r1!.started_at)) / 3_600_000;
-  check("La ronda 1 tiene plazo de 24 h", Math.abs(hours - 24) < 0.01, hours);
+  const hours = (Date.parse(r1!.ends_at) - Date.parse(t1!.starts_at)) / 3_600_000;
+  check("La ronda 1 cierra a la misma hora del día siguiente (24 h desde el inicio)", Math.abs(hours - 24) < 0.001, hours);
   const r1n = await sql`select title, body from public.notifications where title like 'Ronda 1:%'`;
   check("Cada jugador recibe aviso de su mesa", r1n.length === N, r1n.length);
   if (!r1n.some((x) => /24|plazo|hasta|antes de/i.test(x.body ?? ""))) note("El aviso de mesa no dice hasta cuándo hay para jugar (plazo de la ronda).", r1n[0]);
@@ -185,6 +185,15 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
     return [ga, gb] as const;
   }
   const expire = (roundId: string) => sql`update public.rounds set ends_at = now() - interval '1 minute' where id = ${roundId}`;
+  /** Mesas que llegan al cierre sin resultado con los dos activos, y qué responden. */
+  type Mode = "nadie" | "uno" | "contradiccion";
+  const UNPLAYED: Record<string, { i: number; mode: Mode }> = FULL ? { "1": { i: 5, mode: "nadie" }, "2": { i: 1, mode: "uno" }, "3": { i: 0, mode: "contradiccion" }, "5": { i: 1, mode: "nadie" } } : {};
+  const bothActive = async (m: postgres.Row) => {
+    await as(regUser.get(m.a)!, (tx) => tx`select public.propose_time(${m.id}, now())`);
+    await as(regUser.get(m.b)!, (tx) => tx`select public.accept_time(${m.id})`);
+    await as(regUser.get(m.a)!, (tx) => tx`select public.table_checkin(${m.id})`);
+    await as(regUser.get(m.b)!, (tx) => tx`select public.table_checkin(${m.id})`);
+  };
 
   for (let guard = 0; guard < 12; guard++) {
     const [t] = await sql`select * from public.tournaments where id = ${tid}`;
@@ -195,7 +204,7 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
     const ms = await sql`select * from public.matches where round_id = ${round!.id} order by table_no`;
     const lines: string[] = [];
     let waitDeadline = false;
-    let caseMatch: string | null = null;
+    let unplayed: { m: postgres.Row; mode: Mode } | null = null;
     let lateReport: postgres.Row | null = null;
 
     for (const [i, m] of ms.entries()) {
@@ -281,17 +290,7 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
           waitDeadline = true;
           continue;
         }
-        // Mesa 6: los dos llegan a la hora pero no reportan → caso por plazo.
-        if (i === 5) {
-          await as(ua, (tx) => tx`select public.propose_time(${m.id}, now())`);
-          await as(ub, (tx) => tx`select public.accept_time(${m.id})`);
-          await as(ua, (tx) => tx`select public.table_checkin(${m.id})`);
-          await as(ub, (tx) => tx`select public.table_checkin(${m.id})`);
-          caseMatch = m.id;
-          lines.push(`Mesa ${m.table_no}: llegan los dos y no reportan (juez)`);
-          waitDeadline = true;
-          continue;
-        }
+        // Mesa 6: la de la tabla UNPLAYED (más abajo).
         // Mesa 7: reporte 20 min antes del cierre que el rival no alcanza a confirmar.
         if (i === 6) {
           lateReport = m;
@@ -299,6 +298,15 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
           waitDeadline = true;
           continue;
         }
+      }
+      // Mesa que llega al cierre sin resultado con los dos activos.
+      const sc = UNPLAYED[String(n)];
+      if (sc && sc.i === i && (round!.stage === "swiss" || ms.length > 1)) {
+        await bothActive(m);
+        unplayed = { m, mode: sc.mode };
+        lines.push(`Mesa ${m.table_no}: llegan los dos y no reportan (${sc.mode})`);
+        waitDeadline = true;
+        continue;
       }
       // Ronda 2: el organizador extiende una mesa y manda recordatorio.
       if (n === 2 && i === 0 && FULL) {
@@ -343,42 +351,89 @@ it(`simula la Copa Pioneros con ${N} jugadores`, { timeout: 900_000 }, async () 
       step(`Cierre de plazo R${n}`, rep);
       const states = await sql`select table_no, status, confirmed_how, double_loss, winner, a, b from public.matches where round_id = ${round!.id} order by table_no`;
       step(`Mesas al cierre R${n}`, states.map((s) => ({ mesa: s.table_no, estado: s.status, como: s.confirmed_how, doble: s.double_loss, gana: who(s.winner) })));
-      const absentT = states[3]!, nobodyT = states[4]!, caseT = states[5]!, lateT = states[6]!;
-      check("Activo contra ausente: gana el activo por plazo", absentT.status === "confirmed" && absentT.winner === absentT.a && absentT.confirmed_how === "plazo", absentT);
-      check("Nadie activo: derrota para los dos", nobodyT.status === "confirmed" && nobodyT.double_loss === true, nobodyT);
-      check("Los dos activos sin resultado: va al juez", caseT.status === "disputed", caseT);
-      if (lateT.status !== "confirmed" || lateT.winner !== lateT.a) note("Un reporte hecho poco antes del cierre que el rival no alcanzó a confirmar se ignora al vencer el plazo: la mesa se decide por 'actividad' en vez de por el marcador reportado.", lateT);
-      check("Un reporte pendiente al cierre se respeta (gana quien reportó)", lateT.status === "confirmed" && lateT.winner === lateT.a, { estado: lateT.status, como: lateT.confirmed_how, gana: who(lateT.winner), doble: lateT.double_loss });
-      for (const p of droppedR1) {
-        const [g] = await sql`select status from public.registrations where id = ${regOf.get(users.get(p)!)}`;
-        check(`${p} (ausente) sale del torneo`, g!.status === "dropped", g!.status);
+      if (n === 1) {
+        const absentT = states[3]!, nobodyT = states[4]!, lateT = states[6]!;
+        check("Activo contra ausente: gana el activo por plazo", absentT.status === "confirmed" && absentT.winner === absentT.a && absentT.confirmed_how === "plazo", absentT);
+        check("Nadie activo: derrota para los dos", nobodyT.status === "confirmed" && nobodyT.double_loss === true, nobodyT);
+        if (lateT.status !== "confirmed" || lateT.winner !== lateT.a) note("Un reporte hecho poco antes del cierre que el rival no alcanzó a confirmar se ignora al vencer el plazo.", lateT);
+        check("Un reporte pendiente al cierre se respeta (gana quien reportó)", lateT.status === "confirmed" && lateT.winner === lateT.a, { estado: lateT.status, como: lateT.confirmed_how, gana: who(lateT.winner), doble: lateT.double_loss });
+        for (const p of droppedR1) {
+          const [g] = await sql`select status from public.registrations where id = ${regOf.get(users.get(p)!)}`;
+          check(`${p} (ausente) sale del torneo`, g!.status === "dropped", g!.status);
+        }
       }
-      const [still] = await sql`select current_round from public.tournaments where id = ${tid}`;
-      check("Con un caso abierto la ronda no avanza", still!.current_round === n, still!.current_round);
-      const staffCase = await notes(org, "Caso #%");
-      if (!staffCase.some((x) => /plazo|venció|Mesa/.test(`${x.title} ${x.body}`))) note("Cuando el plazo manda una mesa al juez, el staff no recibe aviso de ese caso.", staffCase.slice(-2));
-      check("El staff recibe aviso del caso por plazo", (await sql`select count(*)::int n from public.notifications where user_id = ${org} and created_at > now() - interval '1 minute' and (title like 'Caso #%' or body like '%plazo%')`)[0]!.n > 0);
-      // El juez decide la mesa en disputa; luego cualquier mesa pendiente (p. ej. el reporte tardío).
-      if (caseMatch) {
-        await as(org, (tx) => tx`select public.staff_set_result(${caseMatch}, 1, 0, 0, false, 'Revisé el historial: ganó A')`);
-        const open = await sql`select id from public.cases where match_id = ${caseMatch} and status <> 'resolved'`;
-        for (const c of open) await tryAs(org, (tx) => tx`select public.resolve_case(${c.id}, 'Resultado puesto con el historial de la partida')`);
+      if (unplayed) {
+        const um = unplayed.m;
+        const ua = regUser.get(um.a)!, ub = regUser.get(um.b)!;
+        const [w] = await sql`select status, answers_due_at from public.matches where id = ${um.id}`;
+        check("Los dos activos sin resultado: la mesa espera respuestas 1 h", w!.status === "disputed" && !!w!.answers_due_at && Math.abs(Date.parse(w!.answers_due_at) - Date.now() - 3_600_000) < 120_000, w);
+        check("Los dos reciben aviso de 'mesa sin resultado'", (await notes(ua, `Tu mesa ${um.table_no} quedó sin resultado%`)).length >= 1 && (await notes(ub, `Tu mesa ${um.table_no} quedó sin resultado%`)).length >= 1);
+        check("Y correo a los dos", (await sql`select count(*)::int n from public.email_outbox where kind = 'mesa' and ref = ${um.id}`)[0]!.n === 2);
+        const [still] = await sql`select current_round from public.tournaments where id = ${tid}`;
+        check("Mientras esperan respuesta, la ronda no avanza", still!.current_round === n, still!.current_round);
+        const early = await tryAs(ua, (tx) => tx`select public.report_result(${um.id}, 1, 0, 0)`);
+        check("Durante la espera no se reporta por la vía normal", !!early, early);
+        if (unplayed.mode === "uno") {
+          await as(ua, (tx) => tx`select public.answer_unplayed(${um.id}, 'gane')`);
+          check("Al rival le avisan que ya respondieron", (await notes(ub, "Tu rival ya respondió%")).length >= 1);
+          const twice = await tryAs(ua, (tx) => tx`select public.answer_unplayed(${um.id}, 'perdi')`);
+          check("No se puede cambiar la respuesta", !!twice && /Ya respondiste/.test(twice), twice);
+        }
+        if (unplayed.mode === "contradiccion") {
+          await as(ua, (tx) => tx`select public.answer_unplayed(${um.id}, 'gane')`);
+          await as(ub, (tx) => tx`select public.answer_unplayed(${um.id}, 'gane')`);
+        } else {
+          await tick(sql);
+          const [x] = await sql`select status from public.matches where id = ${um.id}`;
+          check("No se resuelve antes de la hora límite si falta una respuesta", x!.status === "disputed", x!.status);
+          await sql`update public.matches set answers_due_at = now() - interval '1 minute' where id = ${um.id}`;
+          const late = await tryAs(ub, (tx) => tx`select public.answer_unplayed(${um.id}, 'gane')`);
+          check("Pasada la hora ya no se puede responder", !!late && /Ya pasó la hora/.test(late), late);
+        }
+        await tick(sql);
+        const [r2] = await sql`select status, winner, double_loss, confirmed_how, games_a, games_b from public.matches where id = ${um.id}`;
+        const [cs] = await sql`select status from public.cases where match_id = ${um.id} and kind = 'plazo' order by id desc limit 1`;
+        if (unplayed.mode === "nadie" && round!.stage === "swiss") check("Suizo sin respuesta: empate", r2!.status === "confirmed" && r2!.winner === null && !r2!.double_loss && cs!.status === "resolved", { r2, caso: cs?.status });
+        if (unplayed.mode === "nadie" && round!.stage === "top") {
+          // En la primera ronda del top, el lado A de cada mesa es el mejor sembrado (1 vs 4, 2 vs 3).
+          check("Top sin respuesta: pasa el mejor sembrado (no hay empate)", r2!.status === "confirmed" && r2!.winner === um.a, { r2, mejor: who(um.a) });
+        }
+        if (unplayed.mode === "uno") check("Respondió uno: cuenta lo que dijo", r2!.status === "confirmed" && r2!.winner === um.a && cs!.status === "resolved", { r2, caso: cs?.status });
+        if (unplayed.mode === "contradiccion") {
+          check("Se contradicen: empate provisional y el caso queda en revisión", r2!.status === "confirmed" && r2!.winner === null && cs!.status === "review", { r2, caso: cs?.status });
+          check("El staff recibe aviso de revisión", (await notes(org, `Revisión: mesa ${um.table_no}%`)).length === 1);
+        }
+        check("Los dos reciben aviso de cómo se resolvió", (await notes(ua, `Se resolvió tu mesa ${um.table_no}%`)).length >= 1);
       }
       const pend = await sql`select id, a, b, status from public.matches where round_id = ${round!.id} and status <> 'confirmed'`;
       for (const p of pend) await as(org, (tx) => tx`select public.staff_set_result(${p.id}, 1, 0, 0, false, 'Resultado puesto por el juez')`);
       const rep2 = await tick(sql);
       step(`Tras el juez R${n}`, rep2);
-    } else {
-      // Todas confirmadas: la ronda sale sola al siguiente minuto.
-      const rep = await timed(`Tick: avance R${n}`, () => tick(sql));
-      step(`Avance R${n}`, rep);
+    }
+    {
+      // Hora fija: aunque todas terminen, la siguiente ronda sale hasta el cierre.
+      const [c0] = await sql`select current_round, status from public.tournaments where id = ${tid}`;
+      if (c0!.status === "running" && c0!.current_round === n) {
+        const open = (await sql`select count(*)::int n from public.matches where round_id = ${round!.id} and status <> 'confirmed'`)[0]!.n;
+        if (open === 0) {
+          await tick(sql);
+          const [c1] = await sql`select current_round from public.tournaments where id = ${tid}`;
+          check("Con hora fija no se adelanta la siguiente ronda", c1!.current_round === n, c1!.current_round);
+          const staffEarly = await tryAs(org, () => nextRound(sql, tid, org).then(() => undefined));
+          check("El staff tampoco puede adelantarla", !!staffEarly && /hora fija/.test(staffEarly), staffEarly);
+          await expire(round!.id);
+          const rep = await timed(`Tick: avance R${n} al cierre`, () => tick(sql));
+          step(`Avance R${n}`, rep);
+        }
+      }
     }
     const [after] = await sql`select current_round, status from public.tournaments where id = ${tid}`;
     check(`Tras la ronda ${n} el torneo avanza o termina`, after!.current_round === n + 1 || after!.status === "finished", after);
-    if (after!.status === "running" && n === 2) {
+    if (after!.status === "running") {
       const [nr] = await sql`select started_at, ends_at from public.rounds where tournament_id = ${tid} and number = ${n + 1}`;
-      const gap = (Date.parse(nr!.started_at) - Date.parse(round!.started_at)) / 3_600_000;
-      if (gap < 1) note("Si todas las mesas terminan pronto, la ronda siguiente sale en ese mismo minuto: 'una ronda al día' puede volverse dos o tres rondas el mismo día, y el nuevo plazo de 24 h corre desde ahí.", { horasEntreRondas: gap.toFixed(2) });
+      const [tt] = await sql`select starts_at from public.tournaments where id = ${tid}`;
+      const k = (Date.parse(nr!.ends_at) - Date.parse(tt!.starts_at)) / 3_600_000;
+      check(`La ronda ${n + 1} cierra a la hora fija (múltiplo de 24 h desde el inicio)`, Math.abs(k - Math.round(k / 24) * 24) < 0.001 && k >= 24, { horasDesdeInicio: k });
     }
     step(`Ronda ${n} (${round!.stage}, Bo${round!.best_of})`, lines);
   }

@@ -77,6 +77,9 @@ function plannedRounds(t: Row, players: number, groupRounds: number): number {
   }
 }
 
+/** Ventana con ronda diaria a hora fija. */
+const isFixed = (t: Row) => t.pace?.kind === "ventana" && !!t.pace?.fixed;
+
 function label(reg: Row | undefined): string {
   return reg?.username ?? reg?.guest_name ?? "Jugador";
 }
@@ -89,8 +92,13 @@ function roundMinutes(t: Row, bestOf: number): number {
 
 /** Cuándo termina la ronda: reloj en vivo, jornada o plazo por ventana. */
 function roundClock(t: Row, number: number, bestOf: number, now: number): { startsAt: number; endsAt: number } {
-  const pace = t.pace as { kind: string; windowHours?: number; sessions?: { startsAt: string; rounds: number[] }[] };
-  if (pace.kind === "ventana") return { startsAt: now, endsAt: now + (pace.windowHours ?? E.WINDOW.defaultHours) * HOUR };
+  const pace = t.pace as { kind: string; windowHours?: number; fixed?: boolean; sessions?: { startsAt: string; rounds: number[] }[] };
+  if (pace.kind === "ventana") {
+    const hours = pace.windowHours ?? E.WINDOW.defaultHours;
+    // Hora fija: cierra a la hora de inicio del torneo (motor: fixedRoundDeadline).
+    if (pace.fixed) return { startsAt: now, endsAt: E.fixedRoundDeadline(new Date(t.starts_at).getTime(), hours, now) };
+    return { startsAt: now, endsAt: now + hours * HOUR };
+  }
   if (pace.kind === "jornadas") {
     const session = pace.sessions?.find((s) => s.rounds.includes(number));
     const sessionStart = session ? Date.parse(session.startsAt) : now;
@@ -204,6 +212,9 @@ export async function nextRound(sql: Sql, tournamentId: string, actor: string | 
     const [round] = await tx`select * from public.rounds where tournament_id = ${tournamentId} and number = ${t.current_round}`;
     const [{ pending }] = await tx`select count(*)::int as pending from public.matches where round_id = ${round.id} and status <> 'confirmed'`;
     if (pending > 0) throw new UserError(`Faltan ${pending} mesas por confirmar.`);
+    if (actor && !E.canReleaseNextRound({ fixed: isFixed(t), allConfirmed: true, now: Date.now(), roundEndsAt: new Date(round.ends_at).getTime() })) {
+      throw new UserError(`Ronda diaria a hora fija: la siguiente sale el ${deadlineText(new Date(round.ends_at).getTime())}.`);
+    }
     await tx`update public.rounds set status = 'closed', closed_at = now() where id = ${round.id}`;
 
     const regs = await players(tx, tournamentId);
@@ -498,13 +509,64 @@ async function resolveWindowRound(tx: Sql, t: Row, round: Row, now: number): Pro
       await tx`select public._drop_absent(${m.a}::uuid, ${round.number}::int)`;
       await tx`select public._drop_absent(${m.b}::uuid, ${round.number}::int)`;
     } else {
-      await tx`update public.matches set status = 'disputed' where id = ${m.id}`;
+      // Los dos estuvieron activos y no hay resultado: cada uno dice qué pasó (motor: resolveUnplayed).
+      const due = new Date(now + E.WINDOW.answerMinutes * MIN);
+      await tx`update public.matches set status = 'disputed', answers_due_at = ${due} where id = ${m.id}`;
       await tx`insert into public.cases (tournament_id, match_id, kind) values (${t.id}, ${m.id}, 'plazo')`;
+      const hh = deadlineText(due.getTime()).split(", ")[1];
+      for (const reg of [m.a, m.b]) {
+        const [u] = await tx`select user_id from public.registrations where id = ${reg}`;
+        if (!u?.user_id) continue;
+        await tx`select public._notify(${u.user_id}::uuid, 'mesa', ${`Tu mesa ${m.table_no} quedó sin resultado`},
+          ${`${t.name} · Di qué pasó antes de las ${hh}: Gané, Perdí o No jugamos. Si nadie responde, cuenta como ${round.stage === "top" ? "victoria del mejor sembrado" : "empate"}.`},
+          ${"/mesa/" + m.id})`;
+        await tx`insert into public.email_outbox (user_id, kind, ref) values (${u.user_id}, 'mesa', ${m.id}) on conflict (user_id, kind, ref) do nothing`;
+      }
     }
     await tx`insert into public.match_events (match_id, kind, data) values (${m.id}, 'plazo vencido', ${tx.json({ resultado: res })})`;
     changed++;
   }
   return changed;
+}
+
+/** Mesas sin resultado: con las dos respuestas o al pasar la hora, se resuelven con la regla del motor. */
+async function resolveAnswers(tx: Sql, t: Row, round: Row, now: number): Promise<number> {
+  const waiting: Row[] = await tx`
+    select * from public.matches where round_id = ${round.id} and status = 'disputed' and answers_due_at is not null for update`;
+  if (!waiting.length) return 0;
+  // Mejor sembrado: el de mejor lugar en la tabla del suizo.
+  const regs = await players(tx, t.id);
+  const { records } = await engineMatches(tx, t.id, "swiss");
+  const rank = new Map(E.computeStandings(regs.map((r) => ({ id: r.id, dropped: r.status === "dropped" })), records, { lotSeed: t.lot_seed }).map((s) => [s.playerId, s.rank]));
+  let n = 0;
+  for (const m of waiting) {
+    const both = m.answer_a !== null && m.answer_b !== null;
+    if (!both && now < new Date(m.answers_due_at).getTime()) continue;
+    const better = (rank.get(m.a) ?? 999) <= (rank.get(m.b) ?? 999) ? "a" : "b";
+    const res = E.resolveUnplayed({ stage: round.stage, a: m.answer_a, b: m.answer_b, betterSeed: better });
+    const win = Math.ceil(round.best_of / 2);
+    await tx`update public.matches set games_a = ${res.outcome === "a" ? win : 0}, games_b = ${res.outcome === "b" ? win : 0},
+             game_draws = 0, double_loss = false where id = ${m.id}`;
+    await tx`select public._confirm(${m.id}::uuid, 'plazo')`;
+    const who = res.outcome === "empate" ? "Empate" : `Gana ${label(regs.find((r) => r.id === (res.outcome === "a" ? m.a : m.b)))}`;
+    const why = { acuerdo: "los dos dijeron lo mismo", uno_respondio: "respondió un jugador", sin_respuesta: "nadie respondió", contradiccion: "se contradijeron; el juez lo revisa" }[res.how];
+    const text = `${who}: ${why}.`;
+    if (res.review) {
+      await tx`update public.cases set status = 'review' where match_id = ${m.id} and kind = 'plazo' and status <> 'resolved'`;
+      await tx`select public._notify_staff(${t.id}::uuid, ${`Revisión: mesa ${m.table_no} de ${t.name}`},
+        ${`Los jugadores se contradijeron. Quedó ${res.outcome === "empate" ? "empate" : "para el mejor sembrado"} provisional; si alguien mintió, sanciónalo desde el caso.`},
+        ${"/staff/torneo/" + t.id + "/casos"})`;
+    } else {
+      await tx`select public._close_match_cases(${m.id}::uuid, ${text})`;
+    }
+    for (const reg of [m.a, m.b]) {
+      const [u] = await tx`select user_id from public.registrations where id = ${reg}`;
+      if (u?.user_id) await tx`select public._notify(${u.user_id}::uuid, 'mesa', ${`Se resolvió tu mesa ${m.table_no}`}, ${text}, ${"/mesa/" + m.id})`;
+    }
+    await tx`insert into public.match_events (match_id, kind, data) values (${m.id}, 'mesa resuelta', ${tx.json({ resultado: res.outcome, como: res.how, revision: res.review })})`;
+    n++;
+  }
+  return n;
 }
 
 /** Tarea de cada minuto: torneos por ventana que deben empezar, plazos vencidos y rondas listas. */
@@ -521,14 +583,17 @@ export async function tick(sql: Sql, now = Date.now()) {
       const n = await sql.begin(async (tx: Sql) => {
         const t = await loadTournament(tx, id, true);
         const [round] = await tx`select * from public.rounds where tournament_id = ${id} and number = ${t.current_round}`;
-        return round ? resolveWindowRound(tx, t, round, now) : 0;
+        if (!round) return 0;
+        return (await resolveWindowRound(tx, t, round, now)) + (await resolveAnswers(tx, t, round, now));
       });
       report.resolved += n;
-      const [{ pending }] = await sql`
-        select count(*)::int as pending from public.matches m join public.tournaments t on t.id = m.tournament_id
-        join public.rounds r on r.id = m.round_id and r.number = t.current_round
-        where t.id = ${id} and m.status <> 'confirmed'`;
-      if (pending === 0) { await nextRound(sql, id, null); report.advanced++; }
+      const [st] = await sql`
+        select t.pace, r.ends_at, (select count(*)::int from public.matches m where m.round_id = r.id and m.status <> 'confirmed') as pending
+        from public.tournaments t join public.rounds r on r.tournament_id = t.id and r.number = t.current_round where t.id = ${id}`;
+      // Con hora fija la siguiente ronda espera al cierre aunque todas las mesas hayan terminado (motor: canReleaseNextRound).
+      if (st && E.canReleaseNextRound({ fixed: isFixed(st), allConfirmed: st.pending === 0, now, roundEndsAt: new Date(st.ends_at).getTime() })) {
+        await nextRound(sql, id, null); report.advanced++;
+      }
     } catch (e) {
       report.errors.push(`${id}: ${(e as Error).message}`);
     }

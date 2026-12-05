@@ -2,7 +2,7 @@
 import Link from "@/components/Link";
 import { useEffect, useMemo, useState } from "react";
 import {
-  acceptTime, callJudge, claimNoShow, confirmResult, disputeResult, proposeTime, quickMessage, regenPassword, reportDisconnect, reportResult,
+  acceptTime, answerUnplayed, callJudge, claimNoShow, confirmResult, disputeResult, proposeTime, quickMessage, regenPassword, reportDisconnect, reportResult,
   setAvailability, tableCheckin,
 } from "@/actions/match";
 import { Countdown, CopyButton, useAction } from "@/components/client";
@@ -31,7 +31,38 @@ type Props = {
   roundActive: boolean;
   /** Cartas prohibidas del torneo: si hay, se puede llamar al juez por ese motivo. */
   banned: string[];
+  /** Mesa sin resultado al cierre (ventana): hasta cuándo responder y qué dijo cada quien. */
+  answers: { dueAt: string; mine: string | null; rivalAnswered: boolean } | null;
 };
+
+const ANSWER: Record<string, string> = { gane: "Gané", perdi: "Perdí", no_jugamos: "No jugamos" };
+
+/** Mesa sin resultado: Gané / Perdí / No jugamos antes de la hora límite. */
+function UnplayedAnswer({ matchId, a, rival, top }: { matchId: string; a: NonNullable<Props["answers"]>; rival: string; top: boolean }) {
+  const { run, pending } = useAction();
+  const time = new Date(a.dueAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+  const [clock, setClock] = useState(() => now());
+  useEffect(() => { const i = setInterval(() => setClock(now()), 15_000); return () => clearInterval(i); }, []);
+  const open = clock < new Date(a.dueAt).getTime();
+  return (
+    <div className="box n4 col edge-e" style={{ gap: 10 }} role="group" aria-label="Qué pasó en tu mesa">
+      <b className="warn"><Icon name="warn" size={18} /> Tu mesa quedó sin resultado</b>
+      {a.mine ? (
+        <span className="sm">Respondiste <b style={{ color: "var(--ink)" }}>{ANSWER[a.mine]}</b>. {a.rivalAnswered ? "Tu rival también respondió: se resuelve en un momento." : `Si ${rival} no responde antes de las ${time}, cuenta lo que dijiste.`}</span>
+      ) : open ? (
+        <>
+          <span className="sm">Di qué pasó antes de las {time}. Si los dos dicen lo mismo, ese es el resultado. Si nadie responde, {top ? "pasa el mejor sembrado" : "es empate"}.{a.rivalAnswered ? ` ${rival} ya respondió.` : ""}</span>
+          <div className="grid3" style={{ gap: 8 }}>
+            {(["gane", "perdi", "no_jugamos"] as const).map((k) => (
+              <button key={k} className={`btn ${k === "gane" ? "p" : "s"} sm`} disabled={pending}
+                onClick={() => window.confirm(`¿Confirmas "${ANSWER[k]}"? No se puede cambiar.`) && run(() => answerUnplayed(matchId, k), { ok: "Respuesta enviada." })}>{ANSWER[k]}</button>
+            ))}
+          </div>
+        </>
+      ) : <span className="sm">Ya pasó la hora para responder: la mesa se resuelve en un momento.</span>}
+    </div>
+  );
+}
 
 /** Reclamar victoria por ausencia: aparece al llegar y se activa cuando se cumple el tiempo del torneo. */
 function NoShowClaim({ at, rival, matchId }: { at: string; rival: string; matchId: string }) {
@@ -131,7 +162,8 @@ export function MesaClient(p: Props) {
         </div>
       )}
 
-      {m.status === "disputed" && (
+      {m.status === "disputed" && p.answers && !p.readOnly && <UnplayedAnswer matchId={m.id} a={p.answers} rival={p.rival.name} top={p.round.stage === "top"} />}
+      {m.status === "disputed" && !(p.answers && !p.readOnly) && (
         <Link href={p.openCase ? `/caso/${p.openCase}` : "#"} className="box n4 row edge-e" style={{ color: "inherit", textDecoration: "none" }}>
           <Icon name="flag" />
           <span className="grow col" style={{ gap: 0 }}><b className="err">Disputa abierta</b><span className="xs">El juez revisa el caso{p.openCase ? ` #${p.openCase}` : ""}. Toca para responder.</span></span>

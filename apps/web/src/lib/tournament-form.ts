@@ -7,7 +7,7 @@ import type { T } from "@/lib/tournament";
 export type Session = { startsAt: string; rounds: string };
 export type FormValue = {
   name: string; club: string; category: string; format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number;
-  pace: string; windowHours: number; sessions: Session[]; starts_at: string; checkin_minutes: number; capacity: number; deck_policy: string;
+  pace: string; windowHours: number; /** Ventana: ronda diaria a hora fija. */ fixedTime: boolean; sessions: Session[]; starts_at: string; checkin_minutes: number; capacity: number; deck_policy: string;
   restrictions: Restrictions; min_rank: number; prizes: string; notes: string; round_minutes: string; expected: number; invite_only: boolean; priority_hours: number; prize_list: Prize[]; event_badge: { name: string; subtitle: string; design: string } | null;
   prize_hours: number; auto_advance: boolean; noshow_minutes: number | null; confirm_minutes: string;
   group_count: number; group_advance: number;
@@ -25,7 +25,7 @@ export function defaultForm(): FormValue {
   const d = defaultStart();
   return {
     name: "", club: "", category: "comunitario", format: "swiss_topcut", swiss_rounds: 5, top_cut: 4, swiss_best_of: 1, top_best_of: 3,
-    pace: "en_vivo", windowHours: 24, sessions: [{ startsAt: toLocal(d), rounds: "1,2,3" }], starts_at: toLocal(d), checkin_minutes: 30, capacity: 32,
+    pace: "en_vivo", windowHours: 24, fixedTime: true, sessions: [{ startsAt: toLocal(d), rounds: "1,2,3" }], starts_at: toLocal(d), checkin_minutes: 30, capacity: 32,
     deck_policy: "por_ronda", restrictions: {}, min_rank: 0, prizes: "", notes: "", round_minutes: "", expected: 24, invite_only: false, priority_hours: 0, prize_list: [], event_badge: null,
     prize_hours: 48, auto_advance: true, noshow_minutes: 10, confirm_minutes: "", group_count: 4, group_advance: 2,
   };
@@ -37,7 +37,7 @@ export function formFromTournament(t: T, copy = false): FormValue {
   const fresh = toLocal(defaultStart());
   return {
     name: t.name, club: t.club ?? "", category: t.category, format: t.format, swiss_rounds: t.swiss_rounds, top_cut: t.top_cut || 4,
-    swiss_best_of: t.swiss_best_of, top_best_of: t.top_best_of, pace: t.pace.kind, windowHours: t.pace.windowHours ?? 24,
+    swiss_best_of: t.swiss_best_of, top_best_of: t.top_best_of, pace: t.pace.kind, windowHours: t.pace.windowHours ?? 24, fixedTime: !!t.pace.fixed,
     sessions: copy ? [{ startsAt: fresh, rounds: (t.pace.sessions?.[0]?.rounds ?? [1, 2, 3]).join(",") }]
       : (t.pace.sessions ?? []).map((s) => ({ startsAt: local(s.startsAt), rounds: s.rounds.join(",") })),
     starts_at: copy ? fresh : local(t.starts_at), checkin_minutes: t.checkin_minutes, capacity: t.capacity, deck_policy: t.deck_policy,

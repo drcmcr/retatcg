@@ -88,3 +88,13 @@ describe("anuncio de torneo nuevo (plantilla)", () => {
     expect(m.html).not.toMatch(/<svg|<script/i);
   });
 });
+
+describe("mesa sin resultado (plantilla)", () => {
+  it("pide responder antes de la hora y explica qué pasa si nadie responde", async () => {
+    const { unplayedMail } = await import("../functions/mail/template");
+    const m = unplayedMail({ username: "Kairo", siteUrl: SITE, tournament: "Reta Uno: Copa Pioneros", table: 3, matchId: "abc", dueAt: "2026-12-13T01:00:00Z", top: false });
+    expect(m.subject).toBe("Tu mesa 3 quedó sin resultado: responde antes de las 19:00");
+    for (const s of [`${SITE}/mesa/abc`, "Gané", "No jugamos", "cuenta como empate", "sin afiliación"]) expect(m.html).toContain(s);
+    expect(unplayedMail({ username: "K", siteUrl: SITE, tournament: "X", table: 1, matchId: "x", dueAt: "2026-12-13T01:00:00Z", top: true }).text).toContain("mejor sembrado");
+  });
+});

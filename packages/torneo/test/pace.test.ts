@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WINDOW,
+import { WINDOW, canReleaseNextRound, fixedRoundDeadline, resolveUnplayed,
   bracketFeed,
   canCloseEarly,
   computeStandings,
@@ -10,7 +10,7 @@ import { WINDOW,
   roundDeadline,
   validateSessions,
 } from "../src";
-import type { MatchRecord, WindowActivity } from "../src";
+import type { MatchRecord, UnplayedAnswer, WindowActivity } from "../src";
 
 const H = 3_600_000;
 const idle: WindowActivity = { markedAvailability: false, proposedOrAccepted: false, checkedInAtAgreedTime: false };
@@ -127,5 +127,48 @@ describe("avisos por ventana", () => {
   it("el aviso de plazo llega con tiempo para jugar y antes del cierre", () => {
     expect(WINDOW.deadlineReminderHours).toBeGreaterThan(1);
     expect(WINDOW.deadlineReminderHours).toBeLessThan(WINDOW.defaultHours / 2);
+  });
+});
+
+describe("ronda diaria a hora fija", () => {
+  const start = Date.UTC(2026, 11, 12, 0, 0); // vie 11 dic, 18:00 en CDMX
+  const H = 3_600_000;
+  it("cada ronda cierra a la hora de inicio del día siguiente", () => {
+    expect(fixedRoundDeadline(start, 24, start)).toBe(start + 24 * H);
+    expect(fixedRoundDeadline(start, 24, start + 24 * H)).toBe(start + 48 * H);
+  });
+  it("si sale tarde por mesas sin resultado, cierra igual a la hora fija (con al menos 12 h)", () => {
+    expect(fixedRoundDeadline(start, 24, start + 25 * H)).toBe(start + 48 * H); // sale a las 19:00: 23 h
+    expect(fixedRoundDeadline(start, 24, start + 37 * H)).toBe(start + 72 * H); // quedarían 11 h: se recorre un día
+  });
+  it("nada se adelanta: la siguiente ronda sale solo al cierre", () => {
+    expect(canReleaseNextRound({ fixed: true, allConfirmed: true, now: start + 5 * H, roundEndsAt: start + 24 * H })).toBe(false);
+    expect(canReleaseNextRound({ fixed: true, allConfirmed: true, now: start + 24 * H, roundEndsAt: start + 24 * H })).toBe(true);
+    expect(canReleaseNextRound({ fixed: true, allConfirmed: false, now: start + 30 * H, roundEndsAt: start + 24 * H })).toBe(false);
+    expect(canReleaseNextRound({ fixed: false, allConfirmed: true, now: start + 5 * H, roundEndsAt: start + 24 * H })).toBe(true);
+  });
+});
+
+describe("mesa sin resultado al cierre", () => {
+  const swiss = (a: UnplayedAnswer | null, b: UnplayedAnswer | null) => resolveUnplayed({ stage: "swiss", a, b, betterSeed: "b" });
+  const top = (a: UnplayedAnswer | null, b: UnplayedAnswer | null) => resolveUnplayed({ stage: "top", a, b, betterSeed: "b" });
+  it("si coinciden, vale lo que dicen", () => {
+    expect(swiss("gane", "perdi")).toEqual({ outcome: "a", review: false, how: "acuerdo" });
+    expect(swiss("perdi", "gane")).toEqual({ outcome: "b", review: false, how: "acuerdo" });
+  });
+  it("si responde solo uno, cuenta lo que dijo", () => {
+    expect(swiss("gane", null).outcome).toBe("a");
+    expect(swiss(null, "perdi").outcome).toBe("a");
+  });
+  it("si nadie dice quién ganó: empate en suizo, mejor sembrado en top", () => {
+    expect(swiss(null, null)).toEqual({ outcome: "empate", review: false, how: "sin_respuesta" });
+    expect(swiss("no_jugamos", "no_jugamos").outcome).toBe("empate");
+    expect(top(null, null).outcome).toBe("b");
+    expect(top("no_jugamos", null).outcome).toBe("b");
+  });
+  it("si se contradicen: provisional y revisión del juez", () => {
+    expect(swiss("gane", "gane")).toEqual({ outcome: "empate", review: true, how: "contradiccion" });
+    expect(swiss("gane", "no_jugamos")).toEqual({ outcome: "empate", review: true, how: "contradiccion" });
+    expect(top("gane", "gane")).toEqual({ outcome: "b", review: true, how: "contradiccion" });
   });
 });

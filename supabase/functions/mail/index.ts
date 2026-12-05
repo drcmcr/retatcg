@@ -5,7 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { announceMail, checkinMail, deckReminderMail, formatText, todayMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
+import { announceMail, checkinMail, deckReminderMail, formatText, todayMail, unplayedMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SITE = Deno.env.get("SITE_URL") ?? "https://retatcg.vercel.app";
@@ -64,6 +64,18 @@ async function compose(r: Row, u: Row): Promise<{ mail: Mail; promo: boolean; un
       if (!t || t.status !== "registration" || t.reg_status !== "registered" || new Date(t.starts_at as string).getTime() <= Date.now()) return null;
       return { mail: checkinMail({ username: String(u.username), siteUrl: SITE, tournament: asMailTournament(t) }), promo: false };
     }
+    case "mesa": {
+      // Mesa sin resultado: solo si sigue esperando su respuesta.
+      const [m] = await sql`
+        select m.table_no, m.answers_due_at, m.status, m.a, m.b, m.answer_a, m.answer_b, r.stage, t.name, g.id as reg
+        from public.matches m join public.rounds r on r.id = m.round_id join public.tournaments t on t.id = m.tournament_id
+        join public.registrations g on g.id in (m.a, m.b) and g.user_id = ${uid}
+        where m.id = ${String(r.ref)}`;
+      if (!m || m.status !== "disputed" || !m.answers_due_at || new Date(m.answers_due_at as string).getTime() <= Date.now()) return null;
+      if ((m.reg === m.a ? m.answer_a : m.answer_b) !== null) return null;
+      return { mail: unplayedMail({ username: String(u.username), siteUrl: SITE, tournament: String(m.name), table: Number(m.table_no), matchId: String(r.ref),
+        dueAt: new Date(m.answers_due_at as string).toISOString(), top: m.stage === "top" }), promo: false };
+    }
     case "hoy": {
       if (u.wants === false) return null;
       const ts = await sql`
@@ -115,7 +127,7 @@ Deno.serve(async () => {
   const rows = await sql`
     update public.email_outbox set attempts = attempts + 1, send_after = now() + interval '10 minutes'
     where id in (select id from public.email_outbox where status = 'pending' and send_after <= now()
-                 order by (kind <> 'checkin'), (kind = 'boletin'), id limit 25 for update skip locked)
+                 order by (kind not in ('checkin', 'mesa')), (kind = 'boletin'), id limit 25 for update skip locked)
     returning id, user_id, kind, ref, attempts`;
   let sent = 0, failed = 0, skipped = 0;
   for (const r of rows) {

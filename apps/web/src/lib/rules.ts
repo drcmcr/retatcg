@@ -1,13 +1,16 @@
 // Reglas del torneo en lenguaje simple: Info, hoja de inscripción y mesa usan la misma fuente.
 import { TIMING } from "@reta/torneo";
 import type { IconName } from "@/components/Icon";
+import { fmtTime } from "@/lib/format";
 import { ARCH_RULE, allowedArchetypes, declaresByPick, describeRestrictions } from "@/lib/restrictions";
 
 export type RuleItem = { icon: IconName; title: string; text: string };
 
 type T = {
   format: string; swiss_rounds: number; top_cut: number; swiss_best_of: number; top_best_of: number;
-  deck_policy: string; restrictions: Record<string, unknown> | null; pace: { kind: string; windowHours?: number };
+  deck_policy: string; restrictions: Record<string, unknown> | null; pace: { kind: string; windowHours?: number; fixed?: boolean };
+  /** Para decir a qué hora salen las rondas con hora fija. */
+  starts_at?: string | null;
   round_minutes: number | null; noshow_minutes?: number | null; auto_advance?: boolean;
   group_count?: number; group_advance?: number;
 };
@@ -54,7 +57,13 @@ export function tournamentRules(t: T): RuleItem[] {
   const other = describeRestrictions(t.restrictions).filter((r) => !r.startsWith(ARCH_RULE));
   if (other.length) out.push({ icon: "ban", title: "Restricciones de mazo", text: other.join(". ") + "." });
   if (t.pace.kind === "ventana") {
-    out.push({ icon: "cal", title: "Cada ronda tiene plazo", text: `${t.pace.windowHours ?? 24} horas para acordar y jugar cada encuentro.` });
+    const hh = t.starts_at ? fmtTime(t.starts_at) : null;
+    if (t.pace.fixed) {
+      out.push({ icon: "cal", title: "Una ronda al día a hora fija", text: `Cada ronda sale ${hh ? `a las ${hh}` : "a la hora de inicio"} y cierra a esa hora del día siguiente. Si terminas antes, tu siguiente mesa sale a esa hora.` });
+    } else {
+      out.push({ icon: "cal", title: "Cada ronda tiene plazo", text: `${t.pace.windowHours ?? 24} horas para acordar y jugar cada encuentro.` });
+    }
+    out.push({ icon: "judge", title: "Si tu mesa queda sin resultado", text: "Al cierre, si solo uno estuvo activo gana ese; si ninguno, pierden los dos. Si los dos estuvieron activos, tienen 1 h para decir qué pasó; si nadie responde es empate (en el top cut pasa el mejor sembrado)." });
   } else {
     const mins = (bo: number) => t.round_minutes ?? (bo === 3 ? TIMING.round.bo3 : TIMING.round.bo1);
     out.push({ icon: "clock", title: "Tiempo por ronda", text: `${mins(t.swiss_best_of)} minutos${t.top_cut >= 2 && t.top_best_of !== t.swiss_best_of ? ` (${mins(t.top_best_of)} en el top)` : ""}.` });

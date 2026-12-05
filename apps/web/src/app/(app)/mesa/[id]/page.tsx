@@ -101,6 +101,9 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
             {cur && cur.status !== "closed"
               ? <PendingTables round={cur.number} matches={matches.filter((x) => x.round_id === cur.id)} name={(rid) => regName(byId.get(rid ?? ""))} pace={t.pace.kind} auto={t.auto_advance} />
               : <p className="sm">Te avisamos cuando salga la siguiente ronda y te llevamos directo a tu mesa nueva.</p>}
+            {cur && cur.status !== "closed" && t.pace.kind === "ventana" && t.pace.fixed && cur.ends_at && (
+              <span className="hint" role="status"><Icon name="cal" size={15} />Ronda diaria a hora fija: tu siguiente mesa sale el {fmtDateTime(cur.ends_at)}.</span>
+            )}
           </>
         )}
         <Link href={`/torneo/${t.code}?pestana=tabla`} className="btn g">Ver la tabla</Link>
@@ -169,6 +172,7 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         noShowAt={t.noshow_minutes && t.pace.kind !== "ventana" ? new Date(new Date(round.started_at).getTime() + pausedMs(round.paused_total) + t.noshow_minutes * 60_000).toISOString() : null}
         roundActive={round.status === "active"}
         banned={banned}
+        answers={m.answers_due_at ? { dueAt: m.answers_due_at, mine: (side === "a" ? m.answer_a : m.answer_b) ?? null, rivalAnswered: (side === "a" ? m.answer_b : m.answer_a) !== null } : null}
       />
       <p className="xs" style={{ textAlign: "center" }}>{t.name} · {fmtDateTime(round.started_at)}</p>
     </main>
