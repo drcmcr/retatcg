@@ -366,8 +366,8 @@ export function announceMail(input: {
     ? card(label("Premios") + input.prizes.map((x) => p(esc(x), C.ink, 16, "margin-bottom:6px;")).join("") + `<div style="height:6px;line-height:6px;font-size:6px;">&nbsp;</div>`)
     : "";
   const badgeHtml = input.badge
-    ? card(label("Insignia exclusiva", C.lime) + h2(input.badge.name) +
-        p(`Solo la gana quien termina este torneo, numerada por su lugar final. El top ${input.badge.premiumTop} la recibe en versión premium holográfica. Queda para siempre en tu tarjeta de cazador.`) +
+    ? card(label("Medalla especial", C.lime) + h2(input.badge.name) +
+        p(`Solo la gana quien termina este torneo, numerada por su lugar final. El campeón y el top ${input.badge.premiumTop} la reciben en versión holográfica. Queda para siempre en tu colección de medallas.`) +
         `<div style="height:6px;line-height:6px;font-size:6px;">&nbsp;</div>`)
     : "";
   const inner =
@@ -382,7 +382,7 @@ ${t.name}${t.club ? ` (${t.club})` : ""}
 ${tournamentLines({ ...t, status: "registered" }).join("\n")}
 ${t.formatText} · ${t.categoryText}
 ${seatsLine(t)}
-${input.prizes.length ? `\nPremios:\n${input.prizes.map((x) => `· ${x}`).join("\n")}\n` : ""}${input.badge ? `\nInsignia exclusiva: ${input.badge.name}. Solo la gana quien lo termina; el top ${input.badge.premiumTop} la recibe en versión premium.\n` : ""}
+${input.prizes.length ? `\nPremios:\n${input.prizes.map((x) => `· ${x}`).join("\n")}\n` : ""}${input.badge ? `\nMedalla especial: ${input.badge.name}. Solo la gana quien lo termina; el campeón y el top ${input.badge.premiumTop} la reciben en versión holográfica.\n` : ""}
 Inscríbete: ${site}/torneo/${encodeURIComponent(t.code)}
 Dejar de recibir estos correos: ${input.unsubscribeUrl}
 Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
@@ -485,6 +485,69 @@ export function formatChangeMail(input: { username: string; siteUrl: string; tou
 
 Empezó con ${input.players} jugadores, así que el suizo bajó de ${input.fromRounds} a ${r(input.rounds)}${input.topText ? ` y ${input.topText}` : ""}.
 ${last ? `La última ronda sale el ${last.day} a las ${last.time} (hora del centro de México).\n` : ""}Tu mesa de la ronda 1 ya salió: ${url}
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}
+
+// ───────── Novedad: medallas por torneo (diciembre 2026) ─────────
+
+export function medalsNewsMail(input: {
+  username: string; siteUrl: string; unsubscribeUrl: string;
+  /** Copa Pioneros con inscripción abierta: código y si ya está inscrito. */ copa: { code: string; registered: boolean } | null;
+}): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const subject = "Reta estrena medallas: cada torneo te da la suya";
+  const preheader = "Campeón, top y participante, numeradas por tu lugar final. La Copa Pioneros es la primera con medalla especial.";
+  const img = `<tr><td style="padding:0 0 16px 0;"><img src="${esc(site)}/email/medallas-sistema.png" width="600" height="541" alt="Medalla especial de la Copa Pioneros en sus tres versiones (campeón, top 4 y participante) y las bases de cada categoría: cuadrado para casual, rombo para comunitario, hexágono para clasificatorio y estrella para mayor." style="display:block;border:0;width:100%;max-width:600px;height:auto;background:${C.inner};color:${C.ink3};font-family:${FONT};font-size:14px;"></td></tr>`;
+  const copa = input.copa
+    ? card(label("Copa Pioneros", C.cyan) + h2(input.copa.registered ? "Tu primera medalla especial" : "La primera medalla especial") +
+        p(input.copa.registered
+          ? "Ya estás inscrito. Es el primer torneo con medalla especial: estrella doble con listón. El campeón y el top 4 la reciben holográfica."
+          : "Es el primer torneo con medalla especial: estrella doble con listón. El campeón y el top 4 la reciben holográfica. Todavía hay lugar.") +
+        button(`${site}/torneo/${encodeURIComponent(input.copa.code)}`, input.copa.registered ? "Ver la Copa Pioneros" : "Inscribirme") +
+        `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`)
+    : "";
+  const inner =
+    card(label("Novedad") +
+      `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">${esc(input.username)}, ahora cada torneo te da su medalla</h1>` +
+      p("Todos los que terminan un torneo se llevan su medalla, numerada por su lugar final. Se juntan en tu colección y se quedan para siempre.")) +
+    img +
+    card(label("Cómo se lee una medalla") + steps([
+      `${b("La base")} dice la categoría: cuadrado, rombo, hexágono o estrella. Los torneos especiales llevan estrella doble con listón.`,
+      `${b("La gema")} es la firma de cada torneo: forma y color que no se repiten en la temporada.`,
+      `${b("El acabado")} dice tu lugar: holográfico para el campeón, metálico para el top y plano para participante.`,
+      `${b("El top crece con el torneo")}: top 2 con menos de 8 jugadores, top 4 desde 8 y top 8 desde 16.`,
+    ])) +
+    card(label("En tu perfil") + h2("Vitrina y título") +
+      p(`Elige hasta 3 medallas para la vitrina de tu tarjeta de cazador y usa una como título, por ejemplo ${b("Campeón · Copa Pioneros")}. Lo eliges en ${b("Perfil → Medallas")}.`) +
+      button(`${site}/perfil/medallas`, "Ver mis medallas", "secondary") +
+      `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`) +
+    card(label("Torneos con requisito") +
+      p(`Algunos torneos piden rango o medallas Top de la temporada para entrar; si piden las dos cosas, basta con una. A la ${b("Final de Temporada")} entras con rango Cazador Experto o con 3 medallas Top de torneos comunitarios o superiores.`)) +
+    copa +
+    card(p(`Las medallas de logros de antes ya no se ganan; las que tenías siguen en tu historial y sus títulos siguen disponibles. Si tenías ${b("Fundador")} o ${b("Reclutador")}, ya están en tu colección como medallas especiales.`, C.ink3, 15) +
+      button(`${site}/guia/medallas`, "Cómo funcionan las medallas", "secondary") +
+      `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`, C.inner);
+  const html = shell(site, subject, preheader, inner, footNews(input.unsubscribeUrl));
+  const text = `${input.username}, ahora cada torneo te da su medalla
+
+Todos los que terminan un torneo se llevan su medalla, numerada por su lugar final.
+
+Cómo se lee una medalla:
+· La base dice la categoría: cuadrado (casual), rombo (comunitario), hexágono (clasificatorio) o estrella (mayor). Los especiales llevan estrella doble con listón.
+· La gema es la firma de cada torneo.
+· El acabado dice tu lugar: holográfico para el campeón, metálico para el top y plano para participante.
+· El top crece con el torneo: top 2 con menos de 8 jugadores, top 4 desde 8 y top 8 desde 16.
+
+Vitrina y título: elige hasta 3 medallas para tu tarjeta y usa una como título en Perfil → Medallas: ${site}/perfil/medallas
+
+Torneos con requisito: algunos piden rango o medallas Top; basta con cumplir uno. A la Final de Temporada entras con rango Cazador Experto o 3 medallas Top de torneos comunitarios o superiores.
+${input.copa ? `\nCopa Pioneros: el primer torneo con medalla especial. El campeón y el top 4 la reciben holográfica. ${site}/torneo/${encodeURIComponent(input.copa.code)}\n` : ""}
+Las medallas de logros de antes ya no se ganan; siguen en tu historial. Si tenías Fundador o Reclutador, ya están en tu colección como medallas especiales.
+Cómo funcionan: ${site}/guia/medallas
+
+Dejar de recibir estos correos: ${input.unsubscribeUrl}
 Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
 `;
   return { subject, preheader, html, text };

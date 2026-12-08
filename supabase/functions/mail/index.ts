@@ -5,7 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { announceMail, checkinMail, deckReminderMail, formatChangeMail, formatText, todayMail, unplayedMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
+import { announceMail, checkinMail, medalsNewsMail, deckReminderMail, formatChangeMail, formatText, todayMail, unplayedMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SITE = Deno.env.get("SITE_URL") ?? "https://retatcg.vercel.app";
@@ -120,6 +120,15 @@ async function compose(r: Row, u: Row): Promise<{ mail: Mail; promo: boolean; un
           badge: b ? { name: b.name, subtitle: b.subtitle ?? null, premiumTop: b.premium_top ?? 4 } : null }),
         promo: true, unsub,
       };
+    }
+    case "novedad": {
+      if (u.wants === false) return null;
+      if (r.ref !== "medallas") return null;
+      const [t] = await sql`select t.id, t.code from public.tournaments t where t.code = 'RETA-63' and t.status = 'registration'`;
+      const [mine] = t ? await sql`select 1 from public.registrations g where g.tournament_id = ${t.id} and g.user_id = ${uid}
+                                    and g.status in ('registered', 'checked_in', 'waitlist')` : [];
+      return { mail: medalsNewsMail({ username: String(u.username), siteUrl: SITE, unsubscribeUrl: unsub,
+        copa: t ? { code: String(t.code), registered: !!mine } : null }), promo: true, unsub };
     }
     case "boletin": {
       if (u.wants === false) return null;

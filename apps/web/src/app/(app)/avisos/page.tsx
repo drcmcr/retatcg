@@ -8,7 +8,7 @@ import { MarkAll } from "./MarkAll";
 
 export const metadata = { title: "Avisos" };
 
-const ICON: Record<string, IconName> = { ronda: "play", mesa: "msg", caso: "judge", anuncio: "megaphone", resultado: "trophy", torneo: "cal", staff: "gear", sancion: "flag", mazo: "img", rol: "shield", moderacion: "warn", insignia: "users" };
+const ICON: Record<string, IconName> = { ronda: "play", mesa: "msg", caso: "judge", anuncio: "megaphone", resultado: "trophy", torneo: "cal", staff: "gear", sancion: "flag", mazo: "img", rol: "shield", moderacion: "warn", insignia: "users", novedad: "star" };
 
 export default async function Avisos() {
   const me = await requireMe("/avisos");

@@ -72,7 +72,7 @@ describe("correo de check-in (plantilla)", () => {
 });
 
 describe("anuncio de torneo nuevo (plantilla)", () => {
-  it("trae el torneo, los premios, la insignia exclusiva y la baja", async () => {
+  it("trae el torneo, los premios, la medalla especial y la baja", async () => {
     const { announceMail } = await import("../functions/mail/template");
     const unsub = `${SITE}/baja/tok`;
     const m = announceMail({
@@ -83,7 +83,7 @@ describe("anuncio de torneo nuevo (plantilla)", () => {
       badge: { name: "Copa Pioneros", subtitle: "Reta Uno · diciembre 2026", premiumTop: 4 },
     });
     expect(m.subject).toBe("Nuevo torneo en Reta: Reta Uno: Copa Pioneros");
-    for (const s of ["se abrió un torneo nuevo", "Premios", "Carta ★★ a elección", "Insignia exclusiva", "top 4", `${SITE}/torneo/RETA-63`, unsub, "sin afiliación"]) expect(m.html).toContain(s);
+    for (const s of ["se abrió un torneo nuevo", "Premios", "Carta ★★ a elección", "Medalla especial", "top 4", `${SITE}/torneo/RETA-63`, unsub, "sin afiliación"]) expect(m.html).toContain(s);
     expect(m.text).toContain("Inscríbete: https://retatcg.vercel.app/torneo/RETA-63");
     expect(m.html).not.toMatch(/<svg|<script/i);
   });
@@ -105,5 +105,21 @@ describe("cambio de rondas (plantilla)", () => {
     const m = formatChangeMail({ username: "Kairo", siteUrl: SITE, tournament: "Reta Uno: Copa Pioneros", code: "RETA-63", players: 6, fromRounds: 4, rounds: 3, topText: null, lastRoundAt: "2026-12-16T00:00:00Z" });
     expect(m.subject).toBe("Reta Uno: Copa Pioneros se juega a 3 rondas");
     for (const s of ["6", "bajó de 4", "3 rondas", "18:00", `${SITE}/torneo/RETA-63`, "sin afiliación"]) expect(m.html).toContain(s);
+  });
+});
+
+describe("correo de novedad: medallas", () => {
+  it("explica el sistema, respeta la baja y adapta la Copa a quien ya está inscrito", async () => {
+    const { medalsNewsMail } = await import("../functions/mail/template");
+    const unsub = `${SITE}/baja/tok`;
+    const fuera = medalsNewsMail({ username: "Kai<ro>", siteUrl: SITE, unsubscribeUrl: unsub, copa: { code: "RETA-63", registered: false } });
+    for (const s of ["Kai&lt;ro&gt;, ahora cada torneo te da su medalla", `${SITE}/email/medallas-sistema.png`, "alt=\"Medalla especial", "top 2 con menos de 8 jugadores",
+      `${SITE}/perfil/medallas`, `${SITE}/guia/medallas`, "Cazador Experto", "Inscribirme", `${SITE}/torneo/RETA-63`, unsub, "sin afiliación"]) expect(fuera.html).toContain(s);
+    expect(fuera.text).toContain(unsub);
+    const dentro = medalsNewsMail({ username: "Kairo", siteUrl: SITE, unsubscribeUrl: unsub, copa: { code: "RETA-63", registered: true } });
+    expect(dentro.html).toContain("Ya estás inscrito");
+    expect(dentro.html).not.toContain("Inscribirme");
+    const sinCopa = medalsNewsMail({ username: "Kairo", siteUrl: SITE, unsubscribeUrl: unsub, copa: null });
+    expect(sinCopa.html).not.toContain("RETA-63");
   });
 });
