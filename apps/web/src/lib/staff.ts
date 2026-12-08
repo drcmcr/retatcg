@@ -28,3 +28,17 @@ export async function requireTournamentStaff(id: string) {
   if (!ok) notFound();
   return { me, t };
 }
+
+/** Gemas ya usadas por otros torneos de la temporada en curso (no se repiten por categoría). */
+export async function usedGems(exceptId?: string): Promise<{ gem: string; color: string; category: string }[]> {
+  const supabase = await supabaseServer();
+  const { data: season } = await supabase.from("seasons").select("id").is("closed_at", null).order("id", { ascending: false }).limit(1).maybeSingle();
+  let q = supabase.from("tournaments").select("id,category,medal").is("event_badge", null).not("medal", "is", null).neq("status", "cancelled");
+  if (season) q = q.eq("season_id", season.id);
+  if (exceptId) q = q.neq("id", exceptId);
+  const { data } = await q;
+  return (data ?? []).flatMap((t) => {
+    const m = t.medal as { gem?: string; color?: string } | null;
+    return m?.gem && m.color ? [{ gem: m.gem, color: m.color, category: t.category as string }] : [];
+  });
+}

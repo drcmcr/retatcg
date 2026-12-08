@@ -14,7 +14,8 @@ export type GuideT = {
   starts_at: string | null; round_minutes: number | null; noshow_minutes?: number | null; confirm_minutes?: number | null;
   checkin_minutes?: number; auto_advance?: boolean; auto_rounds?: boolean; group_count?: number; group_advance?: number;
   category: string; capacity?: number; prize_list?: Prize[] | null; prize_hours?: number | null; prizes?: string | null;
-  event_badge?: { name: string; premium_top?: number } | null; status?: string;
+  event_badge?: { name: string; premium_top?: number | null } | null; status?: string;
+  min_rank?: number; req_medals?: number | null; req_medals_category?: string;
 };
 export type GuideRound = { number: number; stage: string; started_at: string | null; ends_at: string | null };
 export type GuideItem = { title?: string; text: string };
@@ -141,7 +142,7 @@ export function tournamentGuide(t: GuideT, rounds: GuideRound[] = []): Guide {
   }
   bad.push({ title: "Desconexión", text: "La primera vez se repite la partida con contraseña nueva. Si vuelve a pasar, la partida es para quien se quedó." });
   bad.push({ title: "No están de acuerdo con el marcador", text: "Toca Disputar y el juez decide con el registro de la mesa y las capturas." });
-  if (bans.length) bad.push({ title: "Tu rival usó una carta prohibida", text: "Toca Llamar juez → \"Mi rival usó una carta prohibida\" y manda captura. Si se confirma, la mesa es tuya y tu rival queda expulsado sin PR ni medallas." });
+  if (bans.length) bad.push({ title: "Tu rival usó una carta prohibida", text: "Toca Llamar juez → \"Mi rival usó una carta prohibida\" y manda captura. Si se confirma, la mesa es tuya y tu rival queda expulsado sin PR ni medalla." });
   bad.push({ title: "Ya no puedes seguir", text: "Toca \"Ya no puedo ir\" o retírate desde el torneo. Las rondas suizas que no juegues cuentan como derrota." });
   sections.push({ id: "problemas", icon: "judge", title: "Si algo sale mal", items: bad });
 
@@ -161,12 +162,25 @@ export function tournamentGuide(t: GuideT, rounds: GuideRound[] = []): Guide {
     sections.push({ id: "premios", icon: "gift", title: "Premios", items: pr });
   }
 
-  // ── Insignia, PR y medallas ──
+  // ── Medalla, PR y rango ──
   const rew: GuideItem[] = [];
-  if (t.event_badge) rew.push({ title: `Insignia exclusiva: ${t.event_badge.name}`, text: `Solo la ganan quienes terminan el torneo sin retirarse, numerada por su lugar final. El top ${t.event_badge.premium_top ?? 4} la recibe en versión premium. Los expulsados no la reciben.` });
+  const special = !!t.event_badge;
+  const topText = special ? `top ${t.event_badge!.premium_top ?? 4}` : "top 2 si terminan menos de 8, top 4 desde 8 y top 8 desde 16";
+  rew.push({
+    title: special ? `Medalla especial: ${t.event_badge!.name}` : "Medalla del torneo",
+    text: t.category === "casual" && !special
+      ? "Todos los que terminan reciben la medalla de participante, numerada por su lugar final."
+      : `Todos los que terminan reciben la medalla de este torneo, numerada por su lugar final: campeón, ${topText} y participante. Quien se retira o es expulsado no la recibe.`,
+  });
+  if ((t.min_rank ?? 0) > 0 || (t.req_medals ?? 0) > 0) {
+    const req = [
+      (t.min_rank ?? 0) > 0 ? `rango ${["Explorador", "Rastreador", "Trampero", "Cazador", "Cazador Experto", "Maestro Cazador"][t.min_rank!]} o superior` : null,
+      (t.req_medals ?? 0) > 0 ? `${t.req_medals} ${t.req_medals === 1 ? "medalla Top" : "medallas Top"} de ${t.req_medals_category === "mayor" ? "torneos mayores" : t.req_medals_category === "clasificatorio" ? "clasificatorios o mayores" : "comunitarios o superiores"} en la temporada` : null,
+    ].filter(Boolean);
+    rew.push({ title: "Para entrar", text: `Pide ${req.join(" o ")}.${req.length > 1 ? " Basta con cumplir uno." : ""}` });
+  }
   rew.push({ title: "PR y rango", text: cat?.pr === "Sin PR" ? "Este torneo es casual: no da PR." : `Da PR (${cat?.pr ?? "PR"}) si juegan 8 o más jugadores con cuenta. Ganar suma, perder resta un poco y el lugar final da bono.` });
-  rew.push({ title: "Medallas de temporada", text: "Se ganan por jugar tu primer torneo, rachas, terminar el suizo invicto, top 4, ganar y más. Al terminar te mostramos lo que ganaste." });
-  sections.push({ id: "recompensas", icon: "star", title: "Insignia, PR y medallas", items: rew });
+  sections.push({ id: "recompensas", icon: "star", title: "Medalla, PR y rango", items: rew });
 
   // ── Avisos ──
   const notes: GuideItem[] = ventana ? [
@@ -175,12 +189,12 @@ export function tournamentGuide(t: GuideT, rounds: GuideRound[] = []): Guide {
     { title: "Al acordar horario", text: "Cuando tu rival propone o acepta una hora, y 15 minutos antes de la hora acordada." },
     { title: `Faltando ${WINDOW.deadlineReminderHours} h`, text: "Si tu mesa sigue sin jugarse." },
     { title: "Si tu mesa queda sin resultado", text: "Aviso y correo para responder en 1 h." },
-    { title: "Al terminar", text: "Tu lugar, PR, medallas, insignia y premios." },
+    { title: "Al terminar", text: "Tu lugar, PR, tu medalla y premios." },
   ] : [
     { title: "El día anterior", text: "Recordatorio para confirmar que vas." },
     { title: "Al abrir el check-in", text: "Aviso y correo para hacer check-in a tiempo." },
     { title: "Al salir cada ronda", text: "Tu mesa y tu rival. Si no llegas, te avisamos a los 3 y 7 minutos." },
-    { title: "Al terminar", text: "Tu lugar, PR, medallas y premios." },
+    { title: "Al terminar", text: "Tu lugar, PR, tu medalla y premios." },
   ];
   notes.push({ text: "Activa los avisos en Perfil → Ajustes para que te lleguen aunque no tengas la app abierta." });
   sections.push({ id: "avisos", icon: "bell", title: "Avisos que te van a llegar", items: notes });

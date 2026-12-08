@@ -2,17 +2,15 @@
 import Link from "@/components/Link";
 import { useState } from "react";
 import { HunterCard, type CardData } from "@/components/HunterCard";
-import { BADGE_INFO, type BadgeCode } from "@reta/torneo";
-import { Badge } from "@/components/Badge";
-import { EventTicket, type EventBadge } from "@/components/EventTicket";
-import { Medal } from "@/components/Medal";
+import { MedalArt, medalLabel } from "@/components/MedalArt";
 import { Burst, CountUp } from "@/components/Motion";
-import { CATEGORY, MEDAL_INFO, type MedalCode } from "@/lib/game";
+import { CATEGORY } from "@/lib/game";
+import { editionText, tierText, type UserMedal } from "@/lib/medal-types";
 import { fmtNum } from "@/lib/format";
 
 type Props = {
   tournament: { name: string; code: string; top: number; category: string };
-  result: { placement: number; wins: number; losses: number; draws: number; prDelta: number; newMedals: string[]; players: number; badges: string[]; event: EventBadge | null };
+  result: { placement: number; wins: number; losses: number; draws: number; prDelta: number; players: number; medal: UserMedal | null };
   breakdown: { wins?: number; losses?: number; draws?: number; unplayed?: number; rondasSinJugar?: number; placementBonus?: number; multiplier?: number; eligible?: boolean; reason?: string };
   pr: { before: number; now: number };
   rank: { beforeName: string; nowName: string; up: boolean };
@@ -20,7 +18,7 @@ type Props = {
 };
 
 export function ResultSteps(p: Props) {
-  const hasThird = p.rank.up || p.result.newMedals.length > 0 || p.result.badges.length > 0 || !!p.result.event;
+  const hasThird = p.rank.up || !!p.result.medal;
   const total = hasThird ? 3 : 2;
   const [step, setStep] = useState(1);
   const r = p.result;
@@ -63,22 +61,16 @@ export function ResultSteps(p: Props) {
       )}
       {step === 3 && (
         <div className="panel n6 col fade-in" style={{ flex: 1, justifyContent: "center", gap: 12, textAlign: "center" }}>
-          <span className="px20 lime m-stamp" style={{ fontSize: 40, lineHeight: 1 }}>{p.rank.up ? "¡A la caza!" : p.result.newMedals.length ? "¡Medalla nueva!" : p.result.event ? "¡Insignia exclusiva!" : "¡Insignia nueva!"}</span>
+          <span className="px20 lime m-stamp" style={{ fontSize: 40, lineHeight: 1 }}>{r.medal ? `¡Medalla ${tierText(r.medal).toLowerCase()}!` : "¡A la caza!"}</span>
+          {r.medal && (
+            <div className="col m-rise" style={{ alignItems: "center", gap: 6, "--i": 2 } as React.CSSProperties}>
+              <MedalArt spec={r.medal.spec} size={128} label={medalLabel(r.medal)} />
+              <b style={{ fontSize: 18 }}>{r.medal.name}</b>
+              <span className="xs">{[tierText(r.medal), editionText(r.medal)].filter(Boolean).join(" · ")}</span>
+            </div>
+          )}
           {p.rank.up && <span className="sm">Subiste a {p.rank.nowName}</span>}
           <div className="m-rise" style={{ textAlign: "left", "--i": 3 } as React.CSSProperties}><HunterCard d={p.card} /></div>
-          {r.newMedals.map((m) => (
-            <div key={m} className="box n4 row" style={{ textAlign: "left" }}>
-              <Medal code={m as MedalCode} size={44} state="new" />
-              <div className="col" style={{ gap: 0 }}><b className="px lime" style={{ fontSize: 20 }}>Medalla {MEDAL_INFO[m as MedalCode].name}</b><span className="xs">Desbloqueaste un título nuevo</span></div>
-            </div>
-          ))}
-          {r.event && <div className="m-rise" style={{ textAlign: "left", "--i": 4 } as React.CSSProperties}><EventTicket b={r.event} /></div>}
-          {r.badges.map((b) => (
-            <div key={b} className="box n4 row" style={{ textAlign: "left" }}>
-              <Badge code={b as BadgeCode} size={44} />
-              <div className="col" style={{ gap: 0 }}><b className="px lime" style={{ fontSize: 20 }}>Insignia {BADGE_INFO[b as BadgeCode].name}</b><span className="xs">{BADGE_INFO[b as BadgeCode].how}</span></div>
-            </div>
-          ))}
         </div>
       )}
       {step < total ? (
@@ -86,7 +78,7 @@ export function ResultSteps(p: Props) {
       ) : (
         <>
           <Link href="/perfil/compartir" className="btn p">Compartir mi tarjeta</Link>
-          {r.newMedals.length > 0 && <Link href="/perfil/titulos" className="btn s">Usar título</Link>}
+          {r.medal && <Link href={`/medalla/${r.medal.id}`} className="btn s">{r.medal.tier === "participante" ? "Ver mi medalla" : "Ver medalla y usar título"}</Link>}
           <Link href={`/torneo/${p.tournament.code}?pestana=tabla`} className="btn g">Ver la tabla final</Link>
         </>
       )}

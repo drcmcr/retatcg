@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireStaffArea } from "@/lib/staff";
+import { requireStaffArea, usedGems } from "@/lib/staff";
 import { signPrizeImages } from "@/lib/prize-images";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { T } from "@/lib/tournament";
@@ -19,12 +19,11 @@ export default async function Crear() {
     label: `${t.name} · ${new Date(t.starts_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" })}`,
     value: formFromTournament(t, true),
   }));
-  const { data: used } = await supabase.from("tournaments").select("id,event_badge").not("event_badge", "is", null).neq("status", "cancelled");
-  const takenDesigns = (used ?? []).map((x) => (x.event_badge as { design?: string } | null)?.design).filter(Boolean) as string[];
+  const gems = await usedGems();
   return (
     <>
       <h1 className="t1">Crear torneo</h1>
-      <TournamentForm superadmin={me.isSuperadmin} templates={templates} userId={me.id} takenDesigns={takenDesigns} imageUrls={await signPrizeImages(supabase, templates.flatMap((x) => x.value.prize_list), true)} />
+      <TournamentForm superadmin={me.isSuperadmin} templates={templates} userId={me.id} usedGems={gems} imageUrls={await signPrizeImages(supabase, templates.flatMap((x) => x.value.prize_list), true)} />
     </>
   );
 }

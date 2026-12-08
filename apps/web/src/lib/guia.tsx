@@ -1,7 +1,7 @@
 // Guía de Reta: un capítulo por tema. Los números de PR, rangos y medallas vienen del motor.
 import Link from "@/components/Link";
 import type { ReactNode } from "react";
-import { FINAL_INVITE_MEDALS, LEGEND_SLOTS, LEGEND_THRESHOLD, MedalGrid, PACES, PR_RULES, PRTable, RankLadder, SectionList } from "@/components/Explainers";
+import { FINAL_INVITE_TEXT, LEGEND_SLOTS, LEGEND_THRESHOLD, MedalSystem, PACES, PR_RULES, PRTable, RankLadder, SectionList } from "@/components/Explainers";
 import { Icon } from "@/components/Icon";
 
 export type Chapter = { slug: string; title: string; summary: string; body: ReactNode };
@@ -172,15 +172,24 @@ export const CHAPTERS: Chapter[] = [
   {
     slug: "medallas",
     title: "Medallas y títulos",
-    summary: "Las ocho medallas de la temporada, sus títulos y la Final.",
+    summary: "La medalla de cada torneo, la vitrina, los títulos y la Final.",
     body: (
       <>
-        <p>Cada temporada tiene <b>8 medallas</b>. Solo cuentan los torneos que también dan PR. Se reinician con cada temporada, pero los títulos que desbloquean se quedan para siempre.</p>
-        <MedalGrid />
-        <h2>Títulos</h2>
-        <p>Cada medalla que ganas desbloquea un título. Eliges cuál mostrar en <b>Perfil, Títulos</b>, y aparece en tu tarjeta y junto a tu nombre. Algunos tienen dos formas, como Invicto o Invicta: tú eliges.</p>
+        <p>Cada torneo tiene <b>su propia medalla</b>. La reciben todos los que lo terminan sin retirarse, numerada por su lugar final. Los expulsados no la reciben.</p>
+        <MedalSystem />
+        <h2>Cómo se lee una medalla</h2>
+        <ul>
+          <li><b>La base</b> dice la categoría del torneo: cuadrado, rombo, hexágono, estrella o estrella doble.</li>
+          <li><b>La gema</b> es la firma del torneo: forma y color que no se repiten en la temporada dentro de la misma categoría.</li>
+          <li><b>El acabado</b> dice tu lugar: degradado holográfico para el campeón, metálico para el top y plano para participante. Abajo lleva 3, 2 o 1 marcas.</li>
+        </ul>
+        <h2>Vitrina y títulos</h2>
+        <p>Elige hasta 3 medallas para la vitrina de tu tarjeta en <b>Perfil, Medallas</b>. Cualquier medalla puede ser tu título, por ejemplo &quot;Campeón · Copa Pioneros&quot;.</p>
+        <h2>Torneos con requisito</h2>
+        <p>Algunos torneos piden rango o medallas Top de la temporada para entrar. Si piden las dos cosas, basta con cumplir una.</p>
         <h2>Final de Temporada</h2>
-        <p>Si juntas <b>{FINAL_INVITE_MEDALS} medallas</b> en una temporada, recibes invitación a la Final de Temporada. Sus finalistas y campeones ganan títulos exclusivos con el número de temporada.</p>
+        <p>Recibes invitación con <b>{FINAL_INVITE_TEXT}</b>. Al cerrar la temporada, quienes llegaron alto ganan su medalla de temporada.</p>
+        <p className="xs">Las medallas de logros de antes (Geoda y las demás) ya no se ganan; las que tenías siguen en tu historial.</p>
       </>
     ),
   },

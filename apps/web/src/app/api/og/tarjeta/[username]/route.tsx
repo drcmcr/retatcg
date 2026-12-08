@@ -2,8 +2,11 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { identicon } from "@/components/Identicon";
-import { ISO_D, MEDAL_D, WM_D } from "@/lib/brand-paths";
-import { MEDAL_ART, MEDALS, RANK_FINISH, rankFromPR, titleText } from "@/lib/game";
+import { ISO_D, WM_D } from "@/lib/brand-paths";
+import { RANK_FINISH, rankFromPR } from "@/lib/game";
+import { medalBody, medalSvg } from "@/lib/medal-art";
+import { tierText } from "@/lib/medal-types";
+import { cardMedals, userMedals } from "@/lib/medals";
 import { supabaseServer } from "@/lib/supabase/server";
 
 // Tarjeta para compartir (historia 9:16 o publicación 4:5). Nunca lleva nombre en Pocket ni ID de amigo.
@@ -14,14 +17,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ username
   const { username } = await params;
   const format = new URL(req.url).searchParams.get("f") === "post" ? "post" : "story";
   const supabase = await supabaseServer();
-  const { data: p } = await supabase.from("profiles").select("id,username,title_medal,title_form,is_private").ilike("username", username.replace(/[%_]/g, "\\$&")).maybeSingle();
+  const { data: p } = await supabase.from("profiles").select("id,username,title_medal,title_form,title_medal_id,showcase,is_private").ilike("username", username.replace(/[%_]/g, "\\$&")).maybeSingle();
   if (!p) return new Response("No encontramos a ese jugador.", { status: 404 });
   const { data: season } = await supabase.from("seasons").select("id").is("closed_at", null).order("id", { ascending: false }).limit(1).maybeSingle();
-  const { data: ps } = await supabase.from("player_seasons").select("pr,medals").eq("user_id", p.id).eq("season_id", season?.id ?? 1).maybeSingle();
+  const { data: ps } = await supabase.from("player_seasons").select("pr").eq("user_id", p.id).eq("season_id", season?.id ?? 1).maybeSingle();
   const pr = ps?.pr ?? 0;
-  const medals: string[] = ps?.medals ?? [];
   const r = rankFromPR(pr);
-  const title = titleText(p.title_medal, p.title_form);
+  const { title: t, showcase } = cardMedals(await userMedals(p.id), p);
+  const title = t?.text ?? null;
   const ic = identicon(p.id);
   const [b800, b700, j20, mono] = await fonts;
   const W = 1080, H = format === "story" ? 1920 : 1350;
@@ -53,16 +56,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ username
             <div style={{ display: "flex", gap: 8 }}>
               {Array.from({ length: 20 }, (_, i) => <div key={i} style={{ flex: 1, height: 22, background: i < Math.round((r.progress / 100) * 20) ? "#AAFF01" : "#2A2A33" }} />)}
             </div>
-            <div style={{ display: "flex", gap: 14 }}>
-              {MEDALS.map((m) => {
-                const on = medals.includes(m);
-                return (
-                  <div key={m} style={{ display: "flex", width: 86, height: 86, alignItems: "center", justifyContent: "center", background: on ? MEDAL_ART[m].grad : "#0E0E12", border: on ? "none" : "4px solid #6E6E7A" }}>
-                    <img src={svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="${on ? "#0E0E12" : "#8A8A96"}" d="${MEDAL_D[MEDAL_ART[m].icon]}"/></svg>`)} width={64} height={64} />
+            {showcase.length > 0 && (
+              <div style={{ display: "flex", gap: 20 }}>
+                {showcase.map((m) => (
+                  <div key={m.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, flex: 1, background: "#0E0E12", padding: "20px 10px" }}>
+                    <img src={svg(medalSvg(m.spec, 120))} width={120} height={Math.round((120 * medalBody(m.spec).h) / 32)} />
+                    <span style={{ fontSize: 26, fontWeight: 700, color: "#F4F4F5", textAlign: "center" }}>{m.name}</span>
+                    <span style={{ fontFamily: "Jersey", fontSize: 30, color: "#B4B4BE" }}>{tierText(m).toUpperCase()}</span>
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
         <span style={{ fontSize: 40, fontWeight: 700, color: "#D6D6DD" }}>Torneos de TCG Pocket · retatcg</span>

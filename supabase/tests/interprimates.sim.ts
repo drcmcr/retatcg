@@ -472,7 +472,8 @@ it("simula Interprimates Multiversos completo", { timeout: 600_000 }, async () =
   const [final] = await sql`select m.winner from public.matches m join public.rounds r on r.id = m.round_id where m.tournament_id = ${tid} order by r.number desc limit 1`;
   check("El campeón es quien ganó la final", final!.winner === results[0]!.registration_id);
   check("Comunitario con 8+ cuentas: el campeón gana PR", results[0]!.pr_delta > 0, results[0]!.pr_delta);
-  check("El campeón gana la medalla Astro", (results[0]!.new_medals as string[]).includes("astro"), results[0]!.new_medals);
+  const champMedal = await sql`select tier, edition from public.medals where tournament_id = ${tid} and user_id = ${results[0]!.user_id}`;
+  check("El campeón gana la medalla de campeón, Nº 001", champMedal[0]?.tier === "campeon" && champMedal[0]?.edition === 1, champMedal);
   check("Todos los que jugaron reciben aviso de resultado", (await sql`select count(distinct user_id)::int n from public.notifications where link = ${"/resultado/" + tid}`)[0]!.n === results.length);
   const dropped = results.find((r) => r.username === dropper);
   check("Quien se retiró recibe derrota por las rondas suizas que no jugó", !!dropped && dropped.pr_breakdown.rondasSinJugar === 2, dropped?.pr_breakdown);

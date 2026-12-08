@@ -1,13 +1,22 @@
 import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import { Iso, Logo } from "@/components/Brand";
-import { FINAL_INVITE_MEDALS, LEGEND_SLOTS, LEGEND_THRESHOLD, MedalGrid, PACES, PRTable, RankLadder, SectionList } from "@/components/Explainers";
-import { HunterCard } from "@/components/HunterCard";
+import { FINAL_INVITE_TEXT, LEGEND_SLOTS, LEGEND_THRESHOLD, MedalSystem, PACES, PRTable, RankLadder, SectionList } from "@/components/Explainers";
+import { HunterCard, type CardMedal } from "@/components/HunterCard";
+import { tournamentMedalSpec } from "@reta/torneo";
 import { Icon, type IconName } from "@/components/Icon";
 import { Identicon } from "@/components/Identicon";
 import { getMe, getUser } from "@/lib/auth";
 
 export const metadata = { title: { absolute: "Reta · Torneos de TCG Pocket" } };
+
+// Tarjeta de ejemplo: medallas inventadas, sin datos reales.
+const DEMO_SHOWCASE: CardMedal[] = [
+  { name: "Liga Norte", tier: "campeon", edition: 1, total: 24, spec: tournamentMedalSpec("clasificatorio", false, { gem: "rombo", color: "cian", gradient: "lc" }, "campeon", 4) },
+  { name: "Reta Semanal", tier: "top", edition: 3, total: 16, spec: tournamentMedalSpec("comunitario", false, { gem: "circulo", color: "lima", gradient: "cv" }, "top", 4) },
+  { name: "Noche Casual", tier: "participante", edition: 7, total: 12, spec: tournamentMedalSpec("casual", false, { gem: "circulo", color: "cian", gradient: "lc" }, "participante", 4) },
+];
+const DEMO_TITLE = { text: "Campeona · Liga Norte", spec: DEMO_SHOWCASE[0].spec };
 
 const STEPS = [
   ["Únete con un código", "El organizador te pasa un código o un QR. Te inscribes en segundos y, si hay cupo lleno, entras a la lista de espera."],
@@ -84,7 +93,7 @@ export default async function Portada() {
                   </div>
                   <figcaption className="sr-only">Una mesa de ejemplo: rival, formato y la contraseña de partida privada lista para copiar.</figcaption>
                 </figure>
-                <HunterCard d={{ userId: "reta-demo-cazadora-nova", username: "Nova", pr: 742, medals: ["geoda", "cauce", "relampago", "savia"], titleMedal: "relampago", titleForm: "a", season: 1 }} />
+                <HunterCard d={{ userId: "reta-demo-cazadora-nova", username: "Nova", pr: 742, season: 1, title: DEMO_TITLE, showcase: DEMO_SHOWCASE }} />
               </div>
             </div>
           </div>
@@ -153,10 +162,10 @@ export default async function Portada() {
         {/* Medallas */}
         <section id="medallas" className="lp-sec">
           <div className="lp">
-            <span className="lp-kick">Medallas y títulos</span>
-            <h2 className="lp-h2">Ocho medallas por temporada</h2>
-            <p className="lp-sub">Cada medalla desbloquea un título que se queda en tu perfil para siempre y que puedes lucir en tu tarjeta. Junta {FINAL_INVITE_MEDALS} en una temporada y recibes invitación a la Final de Temporada.</p>
-            <MedalGrid />
+            <span className="lp-kick">Medallas</span>
+            <h2 className="lp-h2">Cada torneo, una medalla nueva</h2>
+            <p className="lp-sub">Todos los que terminan un torneo se llevan su medalla, numerada por su lugar final. La forma dice de qué categoría fue y el acabado, cómo te fue. Lúcelas en la vitrina de tu tarjeta y usa una como título. Con {FINAL_INVITE_TEXT} en la temporada, recibes invitación a la Final.</p>
+            <MedalSystem />
           </div>
         </section>
 

@@ -361,6 +361,8 @@ async function finalizeInTx(tx: Sql, t: Row, actor: string | null) {
   const isOut = (id: string) => expelled.has(regs.find((r) => r.id === id)?.user_id);
   [...order.filter((id) => !isOut(id)), ...order.filter(isOut)].forEach((id, i) => placement.set(id, i + 1));
 
+  // Medallas del torneo (motor: medalTier y tournamentMedalSpec): solo quien terminó; quien abandonó o fue expulsado, no.
+  const medals = await tournamentMedals(tx, t, regs, placement, expelled);
   for (const r of regs) {
     const mine = all.rows.filter((m) => m.a === r.id || m.b === r.id);
     let wins = 0, losses = 0, draws = 0;
@@ -413,24 +415,7 @@ async function finalizeInTx(tx: Sql, t: Row, actor: string | null) {
         await tx`update public.player_seasons set pr = ${next}, highest_rank = greatest(highest_rank, ${rank})
                  where season_id = ${season} and user_id = ${r.user_id}`;
       }
-      // Medallas con todo el historial elegible de la temporada, incluido este torneo.
-      const history: E.SeasonTournament[] = await seasonHistory(tx, r.user_id, season, t.id);
-      history.push({
-        category: t.category,
-        accountPlayers,
-        placement: place,
-        swissRounds: swiss ? swissPlayed + unplayed : null,
-        swissLosses: swiss ? mine.filter((m) => m.stage === "swiss" && (m.double_loss || (m.winner && m.winner !== r.id))).length + unplayed : null,
-        matches: seasonMatches,
-      });
-      fresh = isExpelled ? [] : E.newMedals(ps.medals ?? [], history);
-      if (fresh.length) {
-        await tx`update public.player_seasons set medals = array(select distinct unnest(medals || ${fresh}::text[]))
-                 where season_id = ${season} and user_id = ${r.user_id}`;
-        for (const medal of fresh) {
-          await tx`insert into public.titles (user_id, medal, season_id) values (${r.user_id}, ${medal}, ${season}) on conflict do nothing`;
-        }
-      }
+      // Las medallas de logros (Geoda, Savia...) ya no se entregan: ahora cada torneo da su medalla (abajo).
     }
     await tx`
       insert into public.results (registration_id, tournament_id, user_id, placement, wins, losses, draws, pr_delta, pr_breakdown, new_medals, created_at)
@@ -438,16 +423,55 @@ async function finalizeInTx(tx: Sql, t: Row, actor: string | null) {
       on conflict (registration_id) do update set placement = excluded.placement, wins = excluded.wins, losses = excluded.losses,
         draws = excluded.draws, pr_delta = excluded.pr_delta, pr_breakdown = excluded.pr_breakdown, new_medals = excluded.new_medals`;
     if (r.user_id) {
-      const medalText = fresh.length ? ` · Medalla ${fresh.map((m) => E.MEDAL_INFO[m as E.MedalCode].name).join(", ")}` : "";
+      const md = medals.get(r.id);
+      const medalText = md ? ` · Medalla ${E.TIER_LABEL[md.tier as E.MedalTier].toLowerCase()}` : "";
       await tx`select public._notify(${r.user_id}::uuid, 'resultado', ${`Terminaste ${place}.º en ${t.name}`},
         ${`${prDelta >= 0 ? "+" : ""}${prDelta} PR${medalText}`}, ${"/resultado/" + t.id})`;
     }
+  }
+  for (const [regId, md] of medals) {
+    const r = regs.find((x) => x.id === regId)!;
+    await tx`
+      insert into public.medals (user_id, kind, tournament_id, season_id, tier, name, subtitle, placement, edition, total, spec, earned_at)
+      values (${r.user_id}, 'torneo', ${t.id}, ${t.season_id}, ${md.tier}, ${md.name}, ${md.subtitle}, ${md.placement}, ${md.edition}, ${md.total}, ${tx.json(md.spec)}, ${finishedAt})
+      on conflict do nothing`;
   }
   const [last] = await tx`select id from public.rounds where tournament_id = ${t.id} and number = ${t.current_round}`;
   if (last) await tx`update public.rounds set status = 'closed', closed_at = coalesce(closed_at, now()) where id = ${last.id}`;
   await tx`update public.tournaments set status = 'finished', finished_at = now() where id = ${t.id}`;
   await audit(tx, t.id, actor, "Terminó el torneo", { jugadores: regs.length });
   return { finished: true };
+}
+
+type MedalAward = { tier: string; name: string; subtitle: string | null; placement: number; edition: number; total: number; spec: E.MedalSpec };
+
+/** Medalla de cada quien terminó, numerada por lugar final. Torneo sin medalla elegida: una válida que no se repita. */
+async function tournamentMedals(tx: Sql, t: Row, regs: Row[], placement: Map<string, number>, expelled: Set<string>): Promise<Map<string, MedalAward>> {
+  const finishers = regs
+    .filter((r) => r.user_id && r.status === "checked_in" && !expelled.has(r.user_id))
+    .sort((a, b) => placement.get(a.id)! - placement.get(b.id)!);
+  const out = new Map<string, MedalAward>();
+  if (!finishers.length) return out;
+  const special = !!t.event_badge;
+  let cfg = t.medal as E.MedalConfig | null;
+  if (!cfg || E.validateMedalConfig(cfg, t.category, special).length) {
+    const used: E.UsedCombo[] = await tx`
+      select medal->>'gem' as gem, medal->>'color' as color from public.tournaments
+      where id <> ${t.id} and status <> 'cancelled' and event_badge is null and medal is not null
+        and season_id is not distinct from ${t.season_id} and category = ${t.category}`;
+    cfg = E.defaultMedalConfig(t.category, special, used);
+  }
+  const premiumTop = special ? Number(t.event_badge.premium_top ?? 0) || null : null;
+  const top = E.medalTopSize(finishers.length, premiumTop);
+  finishers.forEach((r, i) => {
+    const tier = E.medalTier(i + 1, finishers.length, t.category, special, premiumTop);
+    out.set(r.id, {
+      tier, name: special ? String(t.event_badge.name) : t.name, subtitle: special ? (t.event_badge.subtitle ?? t.name) : null,
+      placement: placement.get(r.id)!, edition: i + 1, total: finishers.length,
+      spec: E.tournamentMedalSpec(t.category, special, cfg!, tier, top, premiumTop !== null),
+    });
+  });
+  return out;
 }
 
 /** Historial de la temporada para las medallas (torneos ya terminados, sin el actual). */

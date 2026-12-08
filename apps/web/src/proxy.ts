@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Rutas que se ven sin cuenta.
-const PUBLIC = [/^\/$/, /^\/entrar/, /^\/auth\//, /^\/t\//, /^\/torneos$/, /^\/torneo\/[^/]+$/, /^\/torneo\/[^/]+\/reglas$/, /^\/i\//, /^\/jugador\//, /^\/beta-18/, /^\/guia/, /^\/baja\//, /^\/api\/baja\//, /^\/legal/, /^\/api\/og/, /^\/manifest/, /^\/sw\.js/, /^\/offline/, /^\/laboratorio/, /^\/r\//];
+const PUBLIC = [/^\/$/, /^\/entrar/, /^\/auth\//, /^\/t\//, /^\/torneos$/, /^\/torneo\/[^/]+$/, /^\/torneo\/[^/]+\/reglas$/, /^\/i\//, /^\/jugador\//, /^\/medalla\//, /^\/beta-18/, /^\/guia/, /^\/baja\//, /^\/api\/baja\//, /^\/legal/, /^\/api\/og/, /^\/manifest/, /^\/sw\.js/, /^\/offline/, /^\/laboratorio/, /^\/r\//];
 
 /** Refresca la sesión en cada petición y manda a /entrar a quien no tiene sesión en una ruta privada. */
 export async function proxy(request: NextRequest) {

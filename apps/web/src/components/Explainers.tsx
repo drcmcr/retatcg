@@ -1,10 +1,12 @@
 // Piezas que explican el sistema de juego. Las usan la portada y la guía; los números vienen del motor.
-import { FINAL_INVITE_MEDALS, LEGEND, LEGEND_SLOTS, LEGEND_THRESHOLD, MEDAL_TITLES, PR_PER_RANK, PR_RULES, RANKS, titleLabel } from "@reta/torneo";
+import { defaultMedalConfig, FINAL_INVITE, LEGEND, LEGEND_SLOTS, LEGEND_THRESHOLD, PR_PER_RANK, PR_RULES, RANKS, tournamentMedalSpec, type MedalConfig, type TournamentCategory } from "@reta/torneo";
 import { Icon, type IconName } from "@/components/Icon";
-import { Medal } from "@/components/Medal";
-import { MEDAL_INFO, MEDALS, RANK_FINISH } from "@/lib/game";
+import { MedalArt } from "@/components/MedalArt";
+import { RANK_FINISH } from "@/lib/game";
 
-export { FINAL_INVITE_MEDALS, LEGEND_SLOTS, LEGEND_THRESHOLD, PR_RULES };
+export { LEGEND_SLOTS, LEGEND_THRESHOLD, PR_RULES };
+/** Requisito de la Final de Temporada, en texto. */
+export const FINAL_INVITE_TEXT = `rango ${RANKS[FINAL_INVITE.minRank ?? 0]} o ${FINAL_INVITE.medals?.count ?? 3} medallas Top de torneos comunitarios o superiores`;
 
 /** Escalera de rangos con el acabado de la tarjeta y el PR de cada uno. */
 export function RankLadder() {
@@ -25,25 +27,49 @@ export function RankLadder() {
   );
 }
 
-/** Las 8 medallas: cómo se ganan y qué título desbloquean. */
-export function MedalGrid({ titles = true }: { titles?: boolean }) {
+const CATS: { cat: TournamentCategory; name: string; base: string; cfg: MedalConfig }[] = [
+  { cat: "casual", name: "Casual", base: "Cuadrado", cfg: { gem: "circulo", color: "cian", gradient: "lc" } },
+  { cat: "comunitario", name: "Comunitario", base: "Rombo", cfg: { gem: "circulo", color: "lima", gradient: "cv" } },
+  { cat: "clasificatorio", name: "Clasificatorio", base: "Hexágono", cfg: { gem: "rombo", color: "cian", gradient: "lc" } },
+  { cat: "mayor", name: "Mayor", base: "Estrella", cfg: { gem: "hexagono", color: "blanco", gradient: "iso" } },
+];
+
+/** Las medallas de torneo: base por categoría y tres lugares. */
+export function MedalSystem() {
+  const tiers = [["campeon", "Campeón", "Degradado y holográfico"], ["top", "Top", "Metálico"], ["participante", "Participante", "Plano"]] as const;
+  const special = defaultMedalConfig("comunitario", true);
   return (
-    <ul className="medals plain">
-      {MEDALS.map((m) => {
-        const t = MEDAL_TITLES[m];
-        const title = t.forms.length === 2 ? `${titleLabel(t, "a")} / ${titleLabel(t, "b")}` : titleLabel(t, "a");
-        return (
-          <li key={m} className="n4">
-            <Medal code={m} size={52} />
+    <div className="col" style={{ gap: 14 }}>
+      <ul className="medals plain">
+        {CATS.map((c) => (
+          <li key={c.cat} className="n4">
+            <MedalArt spec={tournamentMedalSpec(c.cat, false, c.cfg, c.cat === "casual" ? "participante" : "campeon", 4)} size={52} label={`Medalla ${c.name.toLowerCase()}`} />
             <div>
-              <b>{MEDAL_INFO[m].name}</b>
-              <span>{MEDAL_INFO[m].how}</span>
-              {titles && <span className="lime" style={{ marginTop: 4 }}>Título: {title}</span>}
+              <b>{c.name}</b>
+              <span>Base {c.base.toLowerCase()}{c.cat === "casual" ? ". Solo medalla de participante." : c.cat === "clasificatorio" || c.cat === "mayor" ? " con gema engastada." : "."}</span>
             </div>
           </li>
-        );
-      })}
-    </ul>
+        ))}
+        <li className="n4">
+          <MedalArt spec={tournamentMedalSpec("comunitario", true, { ...special, gradient: "iso", ribbon: ["lima", "cian"] }, "campeon", 4, true)} size={52} label="Medalla especial" />
+          <div>
+            <b>Especial</b>
+            <span>Estrella doble con listón y constelación. Solo en eventos anunciados aparte.</span>
+          </div>
+        </li>
+      </ul>
+      <ul className="medals plain">
+        {tiers.map(([t, l, how]) => (
+          <li key={t} className="n4">
+            <MedalArt spec={tournamentMedalSpec("clasificatorio", false, CATS[2].cfg, t, 4)} size={52} label={`Medalla ${l.toLowerCase()}`} />
+            <div>
+              <b>{l}</b>
+              <span>{t === "campeon" ? "Primer lugar." : t === "top" ? "Top 2 con menos de 8 jugadores, top 4 desde 8 y top 8 desde 16." : "Todos los demás que terminan el torneo."} Acabado {how.toLowerCase()}.</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

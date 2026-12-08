@@ -6,6 +6,7 @@ export * from "./elimination";
 export * from "./structure";
 export * from "./ranking";
 export * from "./medals";
+export * from "./medallas";
 export * from "./conduct";
 export * from "./pace";
 export * from "./deck";

@@ -146,13 +146,18 @@ describe("torneo en vivo: suizo + top 4", () => {
     const results = await sql`select r.*, p.username from public.results r join public.profiles p on p.id = r.user_id where tournament_id = ${tid} order by placement`;
     expect(results.map((r) => r.placement)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(results[0]!.username).toBe("jugador0");
-    expect(results[0]!.new_medals).toContain("astro");
-    expect(results[0]!.new_medals).toContain("geoda");
+    expect(results[0]!.new_medals).toEqual([]);
     expect(results[0]!.pr_delta).toBeGreaterThan(0);
     const [ps] = await sql`select pr, medals from public.player_seasons where user_id = ${players[0]} and season_id = 1`;
     expect(ps!.pr).toBe(results[0]!.pr_delta);
-    const titles = await sql`select medal from public.titles where user_id = ${players[0]}`;
-    expect(titles.map((x) => x.medal)).toContain("astro");
+    // Las medallas de logros ya no se entregan: cada torneo da su medalla, numerada por lugar final.
+    expect((await sql`select 1 from public.titles where user_id = ${players[0]}`).length).toBe(0);
+    const md = await sql`select m.*, p.username from public.medals m join public.profiles p on p.id = m.user_id where tournament_id = ${tid} order by edition`;
+    expect(md.map((m) => m.tier)).toEqual(["campeon", "top", "top", "top", "participante", "participante", "participante", "participante", "participante"]);
+    expect(md[0]).toMatchObject({ username: "jugador0", kind: "torneo", name: "Copa Nocturna", edition: 1, total: 9, placement: 1, season_id: 1 });
+    expect(md[0]!.spec).toMatchObject({ base: "rombo", gems: "una", ribbon: null, tier: "campeon", top: 4, special: false });
+    const n0 = await sql`select body from public.notifications where user_id = ${players[0]} and kind = 'resultado'`;
+    expect(n0[0]!.body).toMatch(/Medalla campeón/);
   });
 
   it("disputa: reportes distintos abren un caso y el juez decide", async () => {
@@ -1138,23 +1143,18 @@ describe("ventana de recompensas", () => {
 
     const r = (await as(x, (tx) => tx`select public.my_unseen_rewards() as r`))[0]!.r;
     expect(r.result).toMatchObject({ tournament_id: t, name: "Copa Ventana", players: 2 });
-    expect(r.badges).toEqual([]);
-    // Insignia exclusiva: una por jugador que terminó, numerada por lugar final.
-    expect(r.events).toHaveLength(1);
-    expect(r.events[0]).toMatchObject({ name: "Copa Ventana", subtitle: "Prueba · dic 2026", total: 2, design: "cumbre", tournament_id: t });
+    // Medalla especial: una por jugador que terminó, numerada por lugar final, con listón y constelación.
+    expect(r.medals).toHaveLength(1);
+    expect(r.medals[0]).toMatchObject({ name: "Copa Ventana", subtitle: "Prueba · dic 2026", total: 2, tournament_id: t });
+    expect(r.medals[0].spec).toMatchObject({ base: "estrelladoble", gems: "constelacion", ribbon: ["lima", "cian"], holoTop: true });
     // Editar guarda la insignia y la prioridad.
     const t3 = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Edita", category: "casual", format: "swiss", swiss_rounds: 1 })}) as id`))[0]!.id;
-    await as(org, (tx) => tx`select public.update_tournament(${t3}, ${sql.json({ priority_hours: 24, event_badge: { name: "Copa Edita", design: "fundador", premium_top: 2 } })})`);
+    await as(org, (tx) => tx`select public.update_tournament(${t3}, ${sql.json({ priority_hours: 24, event_badge: { name: "Copa Edita", premium_top: 2 } })})`);
     const [t3row] = await sql`select priority_hours, event_badge from public.tournaments where id = ${t3}`;
-    expect(t3row).toMatchObject({ priority_hours: 24, event_badge: { name: "Copa Edita", design: "fundador", premium_top: 2 } });
+    expect(t3row).toMatchObject({ priority_hours: 24, event_badge: { name: "Copa Edita", premium_top: 2 } });
     await sql`delete from public.tournaments where id = ${t3}`;
-    // Cada diseño es de un solo torneo.
-    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Copia", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "Otra", design: "cumbre" } })})`)).rejects.toThrow(/ya es de otro torneo/);
-    await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Sin", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "Otra" } })})`)).rejects.toThrow(/Elige un diseño/);
-    const eds = await sql`select e.edition, x.placement from public.event_badges e join public.results x on x.user_id = e.user_id and x.tournament_id = e.tournament_id where e.tournament_id = ${t} order by e.edition`;
-    expect(eds.map((e) => [e.edition, e.placement])).toEqual([[1, 1], [2, 2]]);
-    expect((await sql`select tier from public.event_badges where tournament_id = ${t} order by edition`).map((e) => e.tier)).toEqual(["premium", "premium"]);
-    expect((await sql`select count(*)::int n from public.notifications where user_id = ${x} and title = 'Insignia exclusiva premium: Copa Ventana'`)[0]!.n).toBe(1);
+    const eds = await sql`select m.edition, m.tier, x.placement from public.medals m join public.results x on x.user_id = m.user_id and x.tournament_id = m.tournament_id where m.tournament_id = ${t} order by m.edition`;
+    expect(eds.map((e) => [e.edition, e.placement, e.tier])).toEqual([[1, 1, "campeon"], [2, 2, "top"]]);
     // Nombre de insignia con groserías o muy largo: no se acepta.
     await expect(as(org, (tx) => tx`select public.create_tournament(${sql.json({ name: "Copa Mala", category: "casual", format: "swiss", swiss_rounds: 1, event_badge: { name: "x".repeat(30), design: "fundador" } })})`)).rejects.toThrow(/3 a 22/);
     await as(x, (tx) => tx`select public.mark_rewards_seen()`);
@@ -1267,5 +1267,57 @@ describe("mazo libre sin registro", () => {
     expect((await sql`select count(*)::int n from public.email_outbox where user_id = ${p1} and kind = 'mazo'`)[0]!.n).toBe(0);
     // El formato sigue bloqueado con la inscripción abierta.
     await expect(as(org, (tx) => tx`select public.update_tournament(${t}, ${sql.json({ format: "single_elim" })})`)).rejects.toThrow(/inscripción abierta/);
+  });
+});
+
+describe("medallas", () => {
+  it("valida la gema, pide medallas para entrar, arma vitrina y título y cierra la temporada", async () => {
+    const org = await newUser("org_medallas");
+    await sql`insert into public.platform_roles (user_id, role) values (${org}, 'superadmin')`;
+    const [a, b] = [await newUser("medalla_a"), await newUser("medalla_b")];
+    const create = (extra: object) => as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Gema", category: "comunitario", format: "swiss", swiss_rounds: 1, starts_at: new Date(Date.now() + 5 * 60_000).toISOString(), ...extra,
+    })}) as id`);
+    // La gema no repite la forma de la base ni el color con el que empieza el degradado.
+    await expect(create({ medal: { gem: "rombo", color: "cian", gradient: "lc" } })).rejects.toThrow(/misma forma/);
+    await expect(create({ medal: { gem: "circulo", color: "lima", gradient: "iso" } })).rejects.toThrow(/empieza el degradado/);
+    await expect(create({ medal: { gem: "trapecio", color: "cian", gradient: "lc" } })).rejects.toThrow(/forma de la gema/);
+    const t = (await create({ medal: { gem: "triangulo", color: "violeta", gradient: "cv" } }))[0]!.id;
+    // La misma gema no se repite en la categoría y temporada.
+    await expect(create({ name: "Copa Gemela", medal: { gem: "triangulo", color: "violeta", gradient: "lc" } })).rejects.toThrow(/ya la usa/);
+    await as(org, (tx) => tx`select public.publish_tournament(${t})`);
+    for (const p of [a, b]) { await as(p, (tx) => tx`select public.register(${t})`); await as(p, (tx) => tx`select public.checkin(${t})`); }
+    await startTournament(sql, t, org);
+    await playRound(t, (x) => (x === a ? "a" : "b"));
+    await nextRound(sql, t, org);
+    const won = await sql`select * from public.medals where tournament_id = ${t} order by edition`;
+    expect(won.map((m) => [m.tier, m.spec.gem, m.spec.color, m.spec.gradient])).toEqual([["campeon", "triangulo", "violeta", "cv"], ["top", "triangulo", "violeta", "cv"]]);
+
+    // Torneo que pide 1 medalla Top de comunitario o superior: b la tiene (top), un jugador nuevo no.
+    const gated = (await create({ name: "Copa Élite", medal: { gem: "cuadrado", color: "blanco", gradient: "lc" }, req_medals: 1 }))[0]!.id;
+    await as(org, (tx) => tx`select public.publish_tournament(${gated})`);
+    const c = await newUser("medalla_c");
+    await expect(as(c, (tx) => tx`select public.register(${gated})`)).rejects.toThrow(/1 medalla Top de torneos comunitarios/);
+    expect((await as(b, (tx) => tx`select public.register(${gated}) as s`))[0]!.s).toBe("registered");
+    const prog = (await as(c, (tx) => tx`select public.my_requirement_progress(${gated}) as p`))[0]!.p;
+    expect(prog).toMatchObject({ top_medals: 0, meets: false });
+
+    // Vitrina: hasta 3 medallas propias. Título: solo campeón o top.
+    const mine = won.find((m) => m.user_id === a)!;
+    await as(a, (tx) => tx`select public.set_showcase(${[mine.id]}::uuid[])`);
+    await expect(as(b, (tx) => tx`select public.set_showcase(${[mine.id]}::uuid[])`)).rejects.toThrow(/propias/);
+    await as(a, (tx) => tx`select public.set_title_medal(${mine.id}, 'b')`);
+    expect((await sql`select showcase, title_medal_id, title_form from public.profiles where id = ${a}`)[0]).toMatchObject({ showcase: [mine.id], title_medal_id: mine.id, title_form: "b" });
+
+    // Cierre de temporada: medalla por rango más alto, solo para quien jugó en ella.
+    await sql`insert into public.seasons (id, name, starts_at, ends_at) values (99, 'Temporada 99', now() - interval '90 days', now() - interval '1 day')`;
+    await sql`update public.tournaments set season_id = 99 where id = ${t}`;
+    await sql`insert into public.player_seasons (season_id, user_id, highest_rank) values (99, ${a}, 5), (99, ${b}, 1), (99, ${c}, 4)`;
+    await expect(as(a, (tx) => tx`select public.close_season(99)`)).rejects.toThrow();
+    expect((await as(org, (tx) => tx`select public.close_season(99) as n`))[0]!.n).toBe(2);
+    const season = await sql`select user_id, tier, spec from public.medals where kind = 'temporada' and season_id = 99`;
+    expect(Object.fromEntries(season.map((m) => [m.user_id, m.tier]))).toEqual({ [a]: "campeon", [b]: "participante" });
+    expect(season[0]!.spec).toMatchObject({ base: "estrelladoble", ribbon: ["cian", "violeta"] });
+    await expect(as(org, (tx) => tx`select public.close_season(99)`)).rejects.toThrow(/ya está cerrada/);
   });
 });

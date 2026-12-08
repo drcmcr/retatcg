@@ -284,9 +284,10 @@ it("simula el torneo completo", { timeout: 300_000 }, async () => {
   const bySeason = new Map(seasons.map((x) => [x.user_id, x]));
   const prOk = results.filter((r) => r.user_id).every((r) => bySeason.get(r.user_id)!.pr === Math.max(0, r.pr_delta));
   check("El PR de temporada de cada jugador = lo que ganó en el torneo", prOk, results.map((r) => [r.username, r.pr_delta, bySeason.get(r.user_id)?.pr]));
-  const medalOk = results.filter((r) => r.user_id).every((r) => (r.new_medals as string[]).every((m) => (bySeason.get(r.user_id)!.medals as string[]).includes(m)));
-  check("Las medallas nuevas quedan guardadas en la temporada", medalOk);
-  check("Se otorgó al menos una medalla", results.some((r) => (r.new_medals as string[]).length > 0), results.map((r) => r.new_medals));
+  const medals = await sql`select m.user_id, m.tier, m.edition, m.total from public.medals m where m.tournament_id = ${tid} order by edition`;
+  const finished = await sql`select g.user_id from public.registrations g where g.tournament_id = ${tid} and g.status = 'checked_in' and g.user_id is not null`;
+  check("Cada quien terminó recibe su medalla, y solo ellos", medals.length === finished.length && medals.every((m) => finished.some((f) => f.user_id === m.user_id)), { medallas: medals.length, terminaron: finished.length });
+  check("Hay un solo campeón y las ediciones van de 1 al total", medals.filter((m) => m.tier === "campeon").length === 1 && medals.every((m, i) => m.edition === i + 1 && m.total === medals.length), medals.map((m) => [m.edition, m.tier]));
   // Quien dejó el torneo (no llegó a su mesa en la R2) recibe derrota por cada ronda suiza que no jugó.
   const quitter = results.find((r) => r.user_id && r.pr_breakdown?.rondasSinJugar > 0);
   const finishers = results.filter((r) => r.user_id && r.pr_breakdown?.rondasSinJugar === 0 && r.placement > 4);

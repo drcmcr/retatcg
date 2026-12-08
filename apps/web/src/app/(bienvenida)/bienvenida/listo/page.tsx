@@ -15,7 +15,7 @@ export default async function Listo({ searchParams }: { searchParams: Promise<{ 
           <span className="px20 lime" style={{ fontSize: 40, lineHeight: 1 }}>¡A la caza!</span>
           <span className="sm">Esta es tu tarjeta de cazador.</span>
           <div style={{ textAlign: "left" }}>
-            <HunterCard d={{ userId: me.id, username: me.username, pr: me.pr, medals: me.medals, titleMedal: null, titleForm: null, season: me.season?.id }} />
+            <HunterCard d={{ userId: me.id, username: me.username, pr: me.pr, season: me.season?.id }} />
           </div>
           {next?.startsWith("/torneo/") || next?.startsWith("/i/") ? (
             <>

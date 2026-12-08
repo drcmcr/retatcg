@@ -8,6 +8,8 @@ export type Me = {
   email: string | null;
   username: string;
   titleMedal: string | null;
+  titleMedalId: string | null;
+  showcase: string[];
   titleForm: string;
   isPrivate: boolean;
   deletingAt: string | null;
@@ -47,6 +49,8 @@ export const getMe = cache(async (): Promise<Me | null> => {
     email: user.email ?? null,
     username: p.username,
     titleMedal: p.title_medal,
+    titleMedalId: p.title_medal_id ?? null,
+    showcase: p.showcase ?? [],
     titleForm: p.title_form,
     isPrivate: p.is_private,
     deletingAt: p.deleting_at,

@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { Countdown } from "@/components/client";
 import { HomeBar } from "@/components/HomeBar";
 import { HunterCard } from "@/components/HunterCard";
+import { cardMedals, userMedals } from "@/lib/medals";
 import { Icon } from "@/components/Icon";
 import { Empty, Prog } from "@/components/ui";
 import { requireMe } from "@/lib/auth";
@@ -16,7 +17,7 @@ export const metadata = { title: "Inicio" };
 export default async function Inicio() {
   const me = await requireMe();
   const supabase = await supabaseServer();
-  const [{ banner }, unread, { data: regs }, { data: exclusives }] = await Promise.all([
+  const [{ banner }, unread, { data: regs }, medals] = await Promise.all([
     whatsNow(me.id),
     unreadCount(me.id),
     supabase
@@ -26,8 +27,9 @@ export default async function Inicio() {
       .in("status", ["registered", "checked_in", "waitlist"])
       .in("tournament.status", ["registration", "running"])
       .order("created_at", { ascending: false }),
-    supabase.from("event_badges").select("name,subtitle,edition,total,design,tier").eq("user_id", me.id).order("earned_at", { ascending: false }),
+    userMedals(me.id),
   ]);
+  const cm = cardMedals(medals, { title_medal_id: me.titleMedalId, title_medal: me.titleMedal, title_form: me.titleForm, showcase: me.showcase });
   const mine = (regs ?? []) as unknown as { status: string; tournament: { id: string; code: string; name: string; status: string; starts_at: string; pace: { kind: string }; current_round: number } }[];
   const seasonDays = me.season ? daysUntil(me.season.endsAt) : 0;
 
@@ -41,7 +43,7 @@ export default async function Inicio() {
         </Link>
       )}
       <Link href="/perfil" style={{ textDecoration: "none", color: "inherit" }} aria-label="Ver mi perfil">
-        <HunterCard d={{ userId: me.id, username: me.username, pr: me.pr, medals: me.medals, titleMedal: me.titleMedal, titleForm: me.titleForm, season: me.season?.id, exclusives: exclusives ?? [] }} />
+        <HunterCard d={{ userId: me.id, username: me.username, pr: me.pr, season: me.season?.id, title: cm.title, showcase: cm.showcase }} />
       </Link>
       {mine.length === 0 ? (
         <Empty icon="trophy" title="Encuentra tu primera reta">

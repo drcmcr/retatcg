@@ -1,28 +1,29 @@
-import { EventTile, type EventBadge } from "@/components/EventTicket";
 import { Identicon } from "@/components/Identicon";
-import { Medal, MedalRow } from "@/components/Medal";
+import { Medal } from "@/components/Medal";
+import { MedalArt, medalLabel } from "@/components/MedalArt";
 import { Prog } from "@/components/ui";
-import { RANK_FINISH, rankFromPR, titleText, type MedalCode } from "@/lib/game";
+import { RANK_FINISH, rankFromPR, type MedalCode } from "@/lib/game";
 import { fmtNum } from "@/lib/format";
+import { tierText, type MedalTitle, type UserMedal } from "@/lib/medal-types";
 
+export type CardMedal = Pick<UserMedal, "name" | "tier" | "spec" | "edition" | "total">;
 export type CardData = {
   userId: string;
   username: string;
   pr: number;
-  medals: string[];
-  titleMedal: string | null;
-  titleForm: string | null;
   season?: number;
   leaderboardPosition?: number;
-  /** Insignias exclusivas de torneo: se presumen en la vitrina de la tarjeta. */
-  exclusives?: EventBadge[];
+  /** Título armado con una medalla ("Campeón · Copa Pioneros") o uno de antes. */
+  title?: MedalTitle | null;
+  /** Vitrina: hasta 3 medallas. */
+  showcase?: CardMedal[];
 };
 
-/** Tarjeta de cazador: acabado por rango, PR, progreso, título y las 8 medallas. */
+/** Tarjeta de cazador: acabado por rango, PR, progreso, título y la vitrina de medallas. */
 export function HunterCard({ d, showMedals = true }: { d: CardData; showMedals?: boolean }) {
   const r = rankFromPR(d.pr, d.leaderboardPosition);
-  const title = titleText(d.titleMedal, d.titleForm);
   const next = r.toNext === null ? "Leyenda de la temporada" : r.name === "Maestro Cazador" && r.division === "I" ? `${r.toNext} PR para Leyenda` : `${r.progress} / 100 PR para la siguiente división`;
+  const vit = (d.showcase ?? []).slice(0, 3);
   return (
     <div className="hcard n6" style={{ background: RANK_FINISH[r.name] }}>
       <div className="hcard-in n6">
@@ -34,10 +35,10 @@ export function HunterCard({ d, showMedals = true }: { d: CardData; showMedals?:
           <Identicon seed={d.userId} size={34} />
           <b style={{ fontSize: 24, fontWeight: 800, lineHeight: 1 }}>{d.username}</b>
         </div>
-        {title && (
+        {d.title && (
           <div className="row" style={{ gap: 7 }}>
-            <Medal code={d.titleMedal as MedalCode} size={22} />
-            <span className="px lime" style={{ fontSize: 20 }}>{title}</span>
+            {d.title.spec ? <MedalArt spec={d.title.spec} size={20} /> : d.title.legacy ? <Medal code={d.title.legacy as MedalCode} size={22} /> : null}
+            <span className="px lime" style={{ fontSize: 20 }}>{d.title.text}</span>
           </div>
         )}
         <div className="row between" style={{ alignItems: "baseline" }}>
@@ -46,17 +47,16 @@ export function HunterCard({ d, showMedals = true }: { d: CardData; showMedals?:
         </div>
         <Prog filled={Math.round((r.progress / 100) * 20)} />
         <span className="xs">{next}</span>
-        {showMedals && (
-          <>
-            <span className="lbl" style={{ fontSize: 16 }}>Medallas · {d.medals.length} de 8</span>
-            <MedalRow owned={d.medals} />
-          </>
-        )}
-        {!!d.exclusives?.length && (
+        {showMedals && vit.length > 0 && (
           <div className="hcard-vitrina">
-            <span className="lbl" style={{ fontSize: 16 }}>Exclusivas</span>
-            <div className="row wrap" style={{ gap: 8, justifyContent: "flex-end" }}>
-              {d.exclusives.slice(0, 6).map((b, i) => <EventTile key={`${b.name}-${i}`} b={b} size={28} />)}
+            <span className="lbl" style={{ fontSize: 16 }}>Vitrina</span>
+            <div className="vitrina">
+              {vit.map((m, i) => (
+                <div key={i} className="col" style={{ alignItems: "center", gap: 3, minWidth: 0 }}>
+                  <span className="medal-slot" style={{ height: 66 }}><MedalArt spec={m.spec} size={44} label={medalLabel(m)} /></span>
+                  <span className="xs" style={{ fontSize: 11, lineHeight: 1.15, textAlign: "center", overflowWrap: "anywhere" }}>{tierText(m)}</span>
+                </div>
+              ))}
             </div>
           </div>
         )}

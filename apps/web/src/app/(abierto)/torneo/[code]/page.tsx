@@ -1,4 +1,4 @@
-import { EventTicket, EventTile } from "@/components/EventTicket";
+import { TournamentMedal } from "@/components/TournamentMedal";
 import { PrizeList } from "@/components/Prizes";
 import { signPrizeImages } from "@/lib/prize-images";
 import Link from "@/components/Link";
@@ -109,28 +109,14 @@ export default async function Torneo({ params, searchParams }: { params: Promise
           <Link href={`/torneo/${t.code}/reglas`} className="link sm" style={{ padding: 0, marginBottom: 8 }}>Abrir las reglas en su propia página (para compartir)</Link>
           {[
             ["Cupo", `${taken} / ${t.capacity}`],
-            ["Rango mínimo", t.min_rank ? RANK_NAMES[t.min_rank] : "Ninguno"],
+            ["Para entrar", [t.min_rank ? `${RANK_NAMES[t.min_rank]} o superior` : null, t.req_medals ? `${t.req_medals} ${t.req_medals === 1 ? "medalla Top" : "medallas Top"}` : null].filter(Boolean).join(" o ") || "Abierto a todos"],
           ].map(([k, v]) => (
             <div key={k} className="row between sm" style={{ alignItems: "flex-start", gap: 16 }}>
               <span>{k}</span><b style={{ color: "var(--ink)", textAlign: "right" }}>{v}</b>
             </div>
           ))}
           {t.notes && <p className="sm" style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>{t.notes}</p>}
-          {t.event_badge && (
-            <section className="col" style={{ gap: 8, marginTop: 10 }} aria-labelledby="insignia-ex">
-              <div className="row" style={{ gap: 8 }}><Icon name="star" size={20} className="lime" /><span id="insignia-ex" className="lbl">Insignia exclusiva</span></div>
-              <EventTicket b={{ ...t.event_badge, tier: "premium" }} preview surface />
-              <div className="row" style={{ gap: 10 }}>
-                <EventTile b={{ ...t.event_badge, tier: "premium" }} size={26} />
-                <span className="xs grow">Top {(t.event_badge as { premium_top?: number }).premium_top ?? 4}: versión <b style={{ color: "var(--ink)" }}>premium</b> holográfica.</span>
-              </div>
-              <div className="row" style={{ gap: 10 }}>
-                <EventTile b={{ ...t.event_badge, tier: "base" }} size={26} />
-                <span className="xs grow">Los demás que lo terminan: versión básica.</span>
-              </div>
-              <span className="xs">Solo se gana en este torneo, terminándolo sin abandonar. Queda en tu tarjeta de cazador para siempre con tu número de edición.</span>
-            </section>
-          )}
+          <TournamentMedal t={t} />
           <div style={{ marginTop: 10 }}><PrizeList list={t.prize_list ?? []} note={t.prizes} imageUrls={prizeUrls} signedIn={!!me} /></div>
         </div>
       )}

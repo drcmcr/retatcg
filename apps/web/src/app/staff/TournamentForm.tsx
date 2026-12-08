@@ -9,8 +9,7 @@ import {
 import { createTournament, updateTournament } from "@/actions/staff";
 import { useToast } from "@/components/client";
 import { Icon } from "@/components/Icon";
-import { EVENT_DESIGNS } from "@reta/torneo";
-import { EVENT_DESIGN_INFO, EventTicket, EventTile } from "@/components/EventTicket";
+import { effectiveMedal, medalErrors, MedalPicker, type UsedGem } from "./MedalPicker";
 import { PrizePhotos } from "@/components/Prizes";
 import { ImageUpload } from "@/components/Upload";
 import { NumInput } from "@/components/NumInput";
@@ -123,9 +122,9 @@ function Card({ title, desc, children, locked }: { title: string; desc?: string;
 
 const withValue = <V extends string | number>(opts: Opt<V>[], v: V, l: (v: V) => string): Opt<V>[] => (opts.some((o) => o.v === v) ? opts : [...opts, { v, l: l(v) }]);
 
-export function TournamentForm({ initial, id, locked, decksLocked = locked, superadmin, templates = [], userId, imageUrls = {}, takenDesigns = [] }: {
+export function TournamentForm({ initial, id, locked, decksLocked = locked, superadmin, templates = [], userId, imageUrls = {}, usedGems = [] }: {
   initial?: FormValue; id?: string; locked?: boolean; /** Reglas de mazo: editables con la inscripción abierta hasta que alguien registra mazo. */ decksLocked?: boolean; superadmin?: boolean; templates?: { id: string; label: string; value: FormValue }[];
-  userId: string; imageUrls?: Record<string, string>; takenDesigns?: string[];
+  userId: string; imageUrls?: Record<string, string>; usedGems?: UsedGem[];
 }) {
   const creating = !id;
   const [f, setF] = useState<FormValue>(initial ?? defaultForm());
@@ -182,7 +181,9 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
       name: f.name, club: f.club, swiss_rounds: f.swiss_rounds, top_cut: f.top_cut,
       pace, starts_at: startsAt.toISOString(), checkin_minutes: f.checkin_minutes, capacity: f.capacity, min_rank: f.min_rank,
       prizes: f.prizes, notes: f.notes, round_minutes: f.round_minutes, confirm_minutes: f.confirm_minutes, invite_only: f.invite_only, priority_hours: f.invite_only ? 0 : f.priority_hours ?? 0,
-      event_badge: f.event_badge?.name.trim() ? { name: f.event_badge.name.trim(), subtitle: f.event_badge.subtitle.trim(), design: f.event_badge.design } : null,
+      event_badge: f.event_badge?.name.trim() ? { name: f.event_badge.name.trim(), subtitle: f.event_badge.subtitle.trim(), ...(f.event_badge.design ? { design: f.event_badge.design } : {}) } : null,
+      medal: effectiveMedal(f.category, !!f.event_badge, f.medal, usedGems),
+      req_medals: f.req_medals || null, req_medals_category: f.req_medals_category,
       prize_hours: f.prize_hours, auto_advance: f.auto_advance, auto_rounds: f.auto_rounds ?? false, noshow_minutes: f.noshow_minutes,
       ...(f.format === "groups" ? { group_count: f.group_count, group_advance: f.group_advance } : {}),
       prize_list: f.prize_list.filter((x) => x.detail.trim()).map(({ optionsText, ...x }) => {
@@ -208,7 +209,9 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
     if (i === 1 && f.format === "groups" && f.capacity < f.group_count * 3) return `Con ${f.group_count} grupos el cupo debe ser de al menos ${f.group_count * 3} jugadores.`;
     if (i === 4) {
       if (f.prize_list.some((x) => !x.detail.trim())) return "Describe cada premio o quita los que estén vacíos.";
-      if (f.event_badge && f.event_badge.name.trim().length < 3) return "Ponle nombre a la insignia exclusiva (3 letras o más) o apágala.";
+      if (f.event_badge && f.event_badge.name.trim().length < 3) return "Ponle nombre a la medalla especial (3 letras o más) o apaga \"Torneo especial\".";
+      const me = medalErrors(f.category, !!f.event_badge, effectiveMedal(f.category, !!f.event_badge, f.medal, usedGems), usedGems);
+      if (me.length) return `Medalla: ${me[0]}`;
       const bad = f.prize_list.find((x) => x.choice === "lista" && (x.optionsText ?? (x.options ?? []).join("\n")).split("\n").filter((o) => o.trim()).length < 2);
       if (bad) return `“${bad.detail || "Un premio"}”: pon al menos 2 opciones, una por línea.`;
     }
@@ -464,6 +467,14 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
         <span className="lbl">Rango mínimo</span>
         <Choice label="Rango mínimo" value={f.min_rank} onChange={(v) => set("min_rank", v)} cols={3}
           options={RANK_NAMES.slice(0, 6).map((r, i) => ({ v: i, l: i === 0 ? "Ninguno" : r }))} />
+        <span className="lbl">Medallas Top requeridas</span>
+        <Choice label="Medallas Top requeridas" value={f.req_medals} onChange={(v) => set("req_medals", v)} cols={3}
+          options={[{ v: 0, l: "Ninguna" }, { v: 1, l: "1" }, { v: 2, l: "2" }, { v: 3, l: "3" }, { v: 5, l: "5" }]} />
+        {f.req_medals > 0 && (
+          <Choice label="De torneos" value={f.req_medals_category} onChange={(v) => set("req_medals_category", v)} cols={3}
+            options={[{ v: "comunitario", l: "Comunitario o más" }, { v: "clasificatorio", l: "Clasificatorio o más" }, { v: "mayor", l: "Mayor" }]} />
+        )}
+        {f.req_medals > 0 && <span className="xs">Cuentan las medallas de campeón y top de esta temporada.{f.min_rank > 0 ? " Con rango y medallas, basta cumplir uno." : ""}</span>}
       </Card>
       <Card title="Premios" desc="Opcional. Los entrega el organizador; Reta no cobra ni maneja dinero.">
         {f.prize_list.map((p, i) => {
@@ -524,44 +535,18 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
             options={withValue([24, 48, 72].map((n) => ({ v: n, l: `${n} h` })), f.prize_hours, (n) => `${n} h`)} />
         </Card>
       )}
-      <Card title="Insignia exclusiva" desc="Opcional. La gana solo quien termina este torneo, numerada por su lugar final (el campeón tiene la Nº 001). Cada diseño es de un solo torneo.">
-        {(() => {
-          const free = EVENT_DESIGNS.filter((d) => !takenDesigns.includes(d) || d === f.event_badge?.design);
-          if (!free.length && !f.event_badge) return <span className="hint"><Icon name="info" size={15} />Ya se usaron todos los diseños. Pide uno nuevo para este torneo.</span>;
-          return (
-            <>
-              <Toggle checked={!!f.event_badge} onChange={(v) => set("event_badge", v ? { name: f.name.slice(0, 22), subtitle: "", design: free[0]! } : null)} label="Dar insignia exclusiva" desc="Aparece en la tarjeta de cazador de cada jugador que lo termine." />
-              {f.event_badge && (
-                <>
-                  <span className="flabel">Diseño</span>
-                  <div className="row wrap" style={{ gap: 8 }}>
-                    {EVENT_DESIGNS.map((d) => {
-                      const taken = takenDesigns.includes(d) && d !== f.event_badge?.design;
-                      return (
-                        <button key={d} type="button" className={`chip o${f.event_badge?.design === d ? " on" : ""}`} aria-pressed={f.event_badge?.design === d} disabled={taken}
-                          onClick={() => set("event_badge", { ...f.event_badge!, design: d })} style={{ gap: 8, opacity: taken ? 0.5 : 1 }}>
-                          <EventTile b={{ name: EVENT_DESIGN_INFO[d].name, design: d }} size={22} />
-                          {EVENT_DESIGN_INFO[d].name}{taken ? " · ya usado" : ""}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="fld"><label htmlFor="evn">Nombre de la insignia</label>
-                    <input id="evn" className="inp" maxLength={22} value={f.event_badge.name} onChange={(e) => set("event_badge", { ...f.event_badge!, name: e.target.value })} placeholder="Ej. Copa Pioneros" /></div>
-                  <div className="fld"><label htmlFor="evs">Subtítulo (opcional)</label>
-                    <input id="evs" className="inp" maxLength={32} value={f.event_badge.subtitle} onChange={(e) => set("event_badge", { ...f.event_badge!, subtitle: e.target.value })} placeholder="Ej. Reta Uno · diciembre 2026" /></div>
-                  <EventTicket b={{ name: f.event_badge.name || "Nombre", subtitle: f.event_badge.subtitle || null, design: f.event_badge.design, tier: "premium" }} preview surface />
-                  {f.event_badge.design !== "fundador" && (
-                    <div className="row" style={{ gap: 10 }}>
-                      <EventTile b={{ name: f.event_badge.name, design: f.event_badge.design, tier: "premium" }} size={24} /><span className="xs">Top 4: premium</span>
-                      <EventTile b={{ name: f.event_badge.name, design: f.event_badge.design, tier: "base" }} size={24} /><span className="xs">Los demás: básica</span>
-                    </div>
-                  )}
-                </>
-              )}
-            </>
-          );
-        })()}
+      <Card title="Medalla del torneo" desc="Cada jugador que termina recibe la medalla de este torneo, numerada por su lugar final. La base la da la categoría; tú eliges la gema y el degradado de campeón.">
+        <Toggle checked={!!f.event_badge} onChange={(v) => setF((x) => ({ ...x, event_badge: v ? { name: x.name.slice(0, 22), subtitle: "" } : null, medal: null }))}
+          label="Torneo especial" desc="Medalla con estrella doble, listón y constelación. Para eventos que se anuncian aparte." />
+        {f.event_badge && (
+          <>
+            <div className="fld"><label htmlFor="evn">Nombre de la medalla</label>
+              <input id="evn" className="inp" maxLength={22} value={f.event_badge.name} onChange={(e) => set("event_badge", { ...f.event_badge!, name: e.target.value })} placeholder="Ej. Copa Pioneros" /></div>
+            <div className="fld"><label htmlFor="evs">Subtítulo (opcional)</label>
+              <input id="evs" className="inp" maxLength={32} value={f.event_badge.subtitle} onChange={(e) => set("event_badge", { ...f.event_badge!, subtitle: e.target.value })} placeholder="Ej. Reta Uno · diciembre 2026" /></div>
+          </>
+        )}
+        <MedalPicker category={f.category} special={!!f.event_badge} value={f.medal} used={usedGems} onChange={(v) => set("medal", v)} />
       </Card>
       <Card title="Cómo y cuándo se entregan" desc="Por ejemplo, por intercambio en el juego o por transferencia, y por dónde contactas al ganador.">
         <textarea className="inp" aria-label="Cómo y cuándo se entregan los premios" maxLength={200} value={f.prizes} onChange={(e) => set("prizes", e.target.value)} placeholder="Ej. Por intercambio en el juego dentro de las 48 h siguientes al torneo" />
@@ -593,6 +578,7 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
         checkin_minutes: f.checkin_minutes, auto_advance: f.auto_advance, auto_rounds: f.auto_rounds, group_count: f.group_count, group_advance: f.group_advance,
         category: f.category, capacity: f.capacity, prize_list: f.prize_list, prize_hours: f.prize_hours, prizes: f.prizes,
         event_badge: f.event_badge?.name.trim() ? { name: f.event_badge.name.trim(), premium_top: 4 } : null,
+        min_rank: f.min_rank, req_medals: f.req_medals, req_medals_category: f.req_medals_category,
       })} open={["calendario"]} />
       <section className="box n4 fcard" style={{ boxShadow: "inset 0 0 0 2px var(--warn)" }}>
         <div className="row warn" style={{ gap: 8 }}><Icon name="warn" size={18} /><b>Al publicar ya no podrás cambiar</b></div>
