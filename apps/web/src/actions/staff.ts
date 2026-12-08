@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { callCore, callRpc, type ActionResult } from "@/lib/server-action";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -88,3 +89,8 @@ export async function adminRenameClub(oldName: string, newName: string) { return
 export async function createInvites(tournamentId: string, labels: string[]) { return callRpc<number>("create_invites", { p_tournament: tournamentId, p_labels: labels }); }
 export async function cancelInvite(id: string) { return callRpc("cancel_invite", { p_invite: id }); }
 export async function staffMove(registrationId: string, to: "waitlist" | "registered") { return callRpc("staff_move", { p_registration: registrationId, p_to: to }); }
+export async function setMaintenance(on: boolean, message: string | null, minutes: number | null) {
+  const r = await callRpc<{ on: boolean; shifted: number }>("set_maintenance", { p_on: on, p_message: message, p_minutes: minutes });
+  if (r.ok) revalidatePath("/staff/plataforma");
+  return r;
+}

@@ -637,3 +637,9 @@ a.prize-ph:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; 
 /* Vitrina de exclusivas dentro de la tarjeta de cazador. */
 .hcard-vitrina { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .hcard-vitrina .vitrina { flex: 1; max-width: 230px; }
+
+/* Mantenimiento: patrón de cuadros de fondo y el texto siempre sobre panel sólido. */
+.mant { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+  background-color: #0E0E12; background-image: conic-gradient(#1A1A22 25%, #0E0E12 0 50%, #1A1A22 0 75%, #0E0E12 0); background-size: 32px 32px; }
+.mant-card { width: min(520px, 100%); background: var(--card, #121218); padding: 28px 24px; }
+.mant-time { background: var(--bg); padding: 12px 14px; flex-wrap: wrap; }
