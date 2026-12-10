@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { ToastProvider } from "@/components/client";
 import { ServiceWorker } from "@/components/Push";
 import { ErrorReporter } from "@/components/ErrorReporter";
+import { MaintenanceWatcher } from "@/components/MaintenanceWatcher";
 import { MotionTier } from "@/components/Motion";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { MOTION_BOOT } from "@/lib/motion";
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <PullToRefresh />
         <ServiceWorker />
         <ErrorReporter />
+        <MaintenanceWatcher />
       </body>
     </html>
   );

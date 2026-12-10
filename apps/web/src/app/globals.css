@@ -773,3 +773,9 @@ a.vit-s.empty:hover { color: var(--ink); }
 :root[data-motion=full] .foil-live .fx-shine { animation: fx-glint 4.8s cubic-bezier(.45, 0, .2, 1) var(--fxd, 0s) infinite; }
 :root[data-motion=full] .fx-flow, :root[data-motion=full] .fx-shine { transition: transform 160ms linear; }
 @media (prefers-reduced-motion: reduce) { .fx-flow::before, .fx-shine { animation: none !important; } .fx-flow, .fx-shine { transform: none; } }
+
+/* Mantenimiento: patrón de cuadros de fondo y el texto siempre sobre panel sólido. */
+.mant { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+  background-color: #0E0E12; background-image: conic-gradient(#1A1A22 25%, #0E0E12 0 50%, #1A1A22 0 75%, #0E0E12 0); background-size: 32px 32px; }
+.mant-card { width: min(520px, 100%); background: var(--card, #121218); padding: 28px 24px; }
+.mant-time { background: var(--bg); padding: 12px 14px; flex-wrap: wrap; }

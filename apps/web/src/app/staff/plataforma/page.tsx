@@ -7,6 +7,7 @@ import { CATEGORY } from "@/lib/game";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Flagged, NameTools, TermList, type Flag, type Term } from "./Names";
 import { RoleForm } from "./RoleForm";
+import { MaintenanceForm } from "./MaintenanceForm";
 
 export const metadata = { title: "Plataforma" };
 
@@ -23,10 +24,16 @@ export default async function Plataforma() {
     supabase.from("blocked_terms").select("id,term,kind,fields,whole_word").order("term"),
     supabase.rpc("admin_flagged_names"),
   ]);
+  const { data: mant } = await supabase.rpc("maintenance_status");
+  const m = (mant ?? { on: false, message: null, until: null }) as { on: boolean; message: string | null; until: string | null };
   return (
     <>
       <h1 className="t1">Plataforma</h1>
       <Metrics m={metrics as M | null} />
+      <div className="box n4 col" style={{ gap: 10, marginBottom: 14 }}>
+        <b className="t2">Mantenimiento</b>
+        <MaintenanceForm on={m.on} message={m.message} until={m.until} />
+      </div>
       <div className="grid3 stack1">
         <div className="box n4 col" style={{ gap: 10 }}>
           <b className="t2">{me.season?.name ?? "Sin temporada"}</b>
