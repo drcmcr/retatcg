@@ -552,3 +552,99 @@ Reta es una app independiente, sin afiliación con The Pokémon Company ni Ninte
 `;
   return { subject, preheader, html, text };
 }
+
+// ───────── Copa por empezar: a los inscritos (avísanos si no puedes + activa avisos) y a quien no se ha inscrito ─────────
+
+function lowerDay(iso: string) { const w = when(iso); return { ...w, day: w.day.charAt(0).toLowerCase() + w.day.slice(1) }; }
+
+export function copaStayMail(input: { username: string; siteUrl: string; tournament: MailTournament; players: number; withPush: number }): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const t = input.tournament;
+  const w = lowerDay(t.startsAt);
+  const url = `${site}/torneo/${encodeURIComponent(t.code)}`;
+  const subject = `Mañana arranca ${t.name}: así no te pierdes tu mesa`;
+  const preheader = `Tu primera mesa sale el ${w.day} a las ${w.time}. Activa los avisos y te llega en cuanto salga.`;
+  const inner =
+    card(label("Mañana · " + w.time) +
+      `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">${esc(input.username)}, mañana arranca ${esc(t.name)}</h1>` +
+      p(`Tu primera mesa sale el ${b(`${w.day} a las ${w.time}`)} (hora del centro de México) con tu rival y la contraseña de la partida. Tienes ${b("24 horas")} para jugarla y cada día sale una ronda nueva a la misma hora.`) +
+      button(url, "Ver la Copa", "secondary") + `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`) +
+    card(label("Lo más importante", C.cyan) + h2("Activa los avisos hoy") +
+      p(`De los ${input.players} inscritos, solo ${b(String(input.withPush))} tienen los avisos activos. Sin avisos, tu mesa sale y no te enteras, y si no juegas en 24 horas la ronda se puede perder. Con los avisos te llega tu mesa al instante y un recordatorio 6 horas antes de que cierre la ronda. Toma dos minutos:`) +
+      pushSteps(site) + `<div style="height:10px;line-height:10px;font-size:10px;">&nbsp;</div>`) +
+    card(label("Si ya no puedes jugar", "#FFB020") +
+      p(`Avísanos hoy: entra al torneo y toca ${b("Ya no puedo ir")}. Liberar tu lugar antes de que empiece no cuenta como falta, y así las mesas se arman solo con quienes sí van a jugar.`) +
+      button(url, "Ir al torneo", "secondary") + `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`, C.inner);
+  const html = shell(site, subject, preheader, inner, FOOT_TOURNAMENT());
+  const text = `${input.username}, mañana arranca ${t.name}
+
+Tu primera mesa sale el ${w.day} a las ${w.time} (hora del centro de México) con tu rival y la contraseña. Tienes 24 horas para jugarla y cada día sale una ronda nueva a la misma hora.
+${url}
+
+ACTIVA LOS AVISOS HOY
+De los ${input.players} inscritos, solo ${input.withPush} tienen los avisos activos. Sin avisos, tu mesa sale y no te enteras, y si no juegas en 24 horas la ronda se puede perder.
+
+iPhone:
+1. Abre retatcg.vercel.app en Safari.
+2. Toca Compartir y elige "Agregar a inicio".
+3. Abre Reta desde el ícono nuevo.
+4. Ve a Perfil → Ajustes → Avisos en este teléfono y toca Permitir.
+(En iPhone los avisos solo funcionan desde la app instalada.)
+
+Android:
+1. Abre retatcg.vercel.app en Chrome.
+2. Ve a Perfil → Ajustes → Avisos en este teléfono y toca Permitir.
+
+Ajustes: ${site}/ajustes
+
+SI YA NO PUEDES JUGAR
+Entra al torneo y toca "Ya no puedo ir". Liberar tu lugar antes de que empiece no cuenta como falta.
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}
+
+export function copaInviteMail(input: { username: string; siteUrl: string; unsubscribeUrl: string; tournament: MailTournament; players: number; capacity: number; prizes: string[] }): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const t = input.tournament;
+  const w = lowerDay(t.startsAt);
+  const url = `${site}/torneo/${encodeURIComponent(t.code)}`;
+  const left = Math.max(0, input.capacity - input.players);
+  const subject = `Todavía hay lugar en ${t.name}: arranca mañana`;
+  const preheader = `${input.players} inscritos y ya da PR. Medalla especial que solo se gana en este torneo.`;
+  const inner =
+    card(label("Arranca mañana", C.cyan) +
+      `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">${esc(input.username)}, todavía alcanzas lugar en ${esc(t.name)}</h1>` +
+      p(`Empieza el ${b(`${w.day} a las ${w.time}`)} (hora del centro de México). Ya hay ${b(String(input.players))} inscritos, así que el torneo ${b("da PR")} para el ranking de la temporada. Quedan ${left} lugares y la inscripción cierra al empezar.`) +
+      button(url, "Inscribirme") + `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`) +
+    card(label("Por qué jugarla") + steps([
+      `${b("Medalla especial Copa Pioneros")}: solo se gana en este torneo. La recibe todo el que lo termine, numerada por su lugar; holográfica para el campeón y el top 4.`,
+      `${b("Premios")} (cartas a elección): ${input.prizes.map(esc).join("; ")}.`,
+      `${b("Cabe en tu semana")}: una ronda al día con 24 horas para jugarla, desde tu casa. No tienes que registrar mazo.`,
+      `${b("La app hace el resto")}: te da tu rival y la contraseña de la partida, y lleva la tabla.`,
+    ])) +
+    card(label("Juega con tus amigos") + h2("Invítalos y gana la medalla Reclutador") +
+      p(`Comparte tu enlace de invitación. Cuando un amigo que invitaste termina su primer torneo, ganas la medalla ${b("Reclutador")}.`) +
+      button(`${site}/invitar`, "Invitar amigos", "secondary") + `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`) +
+    card(p(`Si te inscribes, activa los avisos para que te llegue tu mesa en cuanto salga: ${b("Perfil → Ajustes → Avisos en este teléfono")}. En iPhone, primero instala la app desde Safari con ${b("Compartir → Agregar a inicio")}.`, C.ink3, 15) +
+      button(`${site}/ajustes`, "Activar avisos", "secondary") + `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`, C.inner);
+  const html = shell(site, subject, preheader, inner, footNews(input.unsubscribeUrl));
+  const text = `${input.username}, todavía alcanzas lugar en ${t.name}
+
+Empieza el ${w.day} a las ${w.time} (hora del centro de México). Ya hay ${input.players} inscritos, así que el torneo da PR. Quedan ${left} lugares.
+Inscríbete: ${url}
+
+Por qué jugarla:
+· Medalla especial Copa Pioneros: solo se gana en este torneo; holográfica para el campeón y el top 4.
+· Premios (cartas a elección): ${input.prizes.join("; ")}.
+· Una ronda al día con 24 horas para jugarla. No tienes que registrar mazo.
+· La app te da tu rival y la contraseña de la partida.
+
+Invita a tus amigos y gana la medalla Reclutador cuando uno termine su primer torneo: ${site}/invitar
+Activa los avisos: ${site}/ajustes (en iPhone, primero Compartir → Agregar a inicio en Safari).
+
+Dejar de recibir estos correos: ${input.unsubscribeUrl}
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}

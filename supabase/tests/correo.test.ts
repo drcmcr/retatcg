@@ -123,3 +123,18 @@ describe("correo de novedad: medallas", () => {
     expect(sinCopa.html).not.toContain("RETA-63");
   });
 });
+
+describe("correos de la Copa por empezar", () => {
+  const t = { name: "la Copa Pioneros", code: "RETA-63", startsAt: "2026-12-12T00:00:00Z", checkinMinutes: 30, pace: "ventana", status: "registered" };
+  it("a los inscritos: avisos primero y cómo liberar el lugar", async () => {
+    const { copaStayMail } = await import("../functions/mail/template");
+    const m = copaStayMail({ username: "Kairo", siteUrl: SITE, tournament: t, players: 8, withPush: 2 });
+    for (const s of ["mañana arranca la Copa Pioneros", "solo <b", "Agregar a inicio", "Ya no puedo ir", `${SITE}/torneo/RETA-63`, `${SITE}/ajustes`]) expect(m.html).toContain(s);
+  });
+  it("a quien no se ha inscrito: lugares, medalla, premios, Reclutador y baja", async () => {
+    const { copaInviteMail } = await import("../functions/mail/template");
+    const unsub = `${SITE}/baja/tok`;
+    const m = copaInviteMail({ username: "Kairo", siteUrl: SITE, unsubscribeUrl: unsub, tournament: t, players: 8, capacity: 32, prizes: ["1.º: ★★ + ★"] });
+    for (const s of ["Quedan 24 lugares", "Medalla especial Copa Pioneros", "1.º: ★★ + ★", "Reclutador", `${SITE}/invitar`, "Inscribirme", unsub]) expect(m.html).toContain(s);
+  });
+});

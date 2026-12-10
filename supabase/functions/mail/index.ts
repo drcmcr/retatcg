@@ -5,7 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { announceMail, checkinMail, medalsNewsMail, deckReminderMail, formatChangeMail, formatText, todayMail, unplayedMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
+import { announceMail, checkinMail, copaInviteMail, copaStayMail, medalsNewsMail, deckReminderMail, formatChangeMail, formatText, todayMail, unplayedMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SITE = Deno.env.get("SITE_URL") ?? "https://retatcg.vercel.app";
@@ -122,6 +122,31 @@ async function compose(r: Row, u: Row): Promise<{ mail: Mail; promo: boolean; un
       };
     }
     case "novedad": {
+      if (r.ref === "copa63-inscritos" || r.ref === "copa63-invitacion") {
+        const [t] = await sql`
+          select t.name, t.code, t.starts_at, t.checkin_minutes, t.pace, t.status, t.capacity, t.prize_list,
+            (select count(*)::int from public.registrations x where x.tournament_id = t.id and x.status in ('registered', 'checked_in')) as players,
+            (select count(distinct s.user_id)::int from public.push_subscriptions s join public.registrations x on x.user_id = s.user_id
+               where x.tournament_id = t.id and x.status in ('registered', 'checked_in')) as with_push,
+            (select g.status from public.registrations g where g.tournament_id = t.id and g.user_id = ${uid} and g.status <> 'removed' limit 1) as reg_status
+          from public.tournaments t where t.code = 'RETA-63'`;
+        if (!t || t.status !== "registration") return null;
+        const registered = ["registered", "checked_in"].includes(String(t.reg_status));
+        if (r.ref === "copa63-inscritos") {
+          if (!registered) return null;
+          return { mail: copaStayMail({ username: String(u.username), siteUrl: SITE, tournament: asMailTournament({ ...t, name: "la Copa Pioneros" }), players: Number(t.players), withPush: Number(t.with_push) }), promo: false };
+        }
+        if (u.wants === false || t.reg_status) return null;
+        const PLACE: Record<string, string> = { "1": "1.º", "2": "2.º", "3": "3.º", top4: "top 4", top8: "top 8", todos: "todos", mencion: "mención" };
+        const byPlace = new Map<string, string[]>();
+        for (const x of (t.prize_list ?? []) as { place: string; detail: string }[]) {
+          const d = x.detail.replace(/^Carta /, "").replace(/ a elección$/, "").replace("(ex)", "ex");
+          byPlace.set(x.place, [...(byPlace.get(x.place) ?? []), d]);
+        }
+        const prizes = [...byPlace].map(([k, v]) => `${PLACE[k] ?? k}: ${v.join(" + ")}`);
+        return { mail: copaInviteMail({ username: String(u.username), siteUrl: SITE, unsubscribeUrl: unsub, tournament: asMailTournament({ ...t, name: "la Copa Pioneros" }),
+          players: Number(t.players), capacity: Number(t.capacity), prizes }), promo: true, unsub };
+      }
       if (u.wants === false) return null;
       if (r.ref !== "medallas") return null;
       const [t] = await sql`select t.id, t.code from public.tournaments t where t.code = 'RETA-63' and t.status = 'registration'`;
