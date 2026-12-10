@@ -1,10 +1,12 @@
+import type { ReactNode } from "react";
 import { Identicon } from "@/components/Identicon";
 import { Medal } from "@/components/Medal";
-import { MedalArt, medalLabel } from "@/components/MedalArt";
+import { MedalArt } from "@/components/MedalArt";
+import { Vitrina } from "@/components/Vitrina";
 import { Prog } from "@/components/ui";
 import { RANK_FINISH, rankFromPR, type MedalCode } from "@/lib/game";
 import { fmtNum } from "@/lib/format";
-import { tierText, type MedalTitle, type UserMedal } from "@/lib/medal-types";
+import type { MedalTitle, UserMedal } from "@/lib/medal-types";
 
 export type CardMedal = Pick<UserMedal, "name" | "tier" | "spec" | "edition" | "total">;
 export type CardData = {
@@ -22,7 +24,6 @@ export type CardData = {
 /** Tarjeta de cazador: acabado por rango, PR, progreso, título y la vitrina de medallas. */
 export function HunterCard({ d, showMedals = true }: { d: CardData; showMedals?: boolean }) {
   const r = rankFromPR(d.pr, d.leaderboardPosition);
-  const next = r.toNext === null ? "Leyenda de la temporada" : r.name === "Maestro Cazador" && r.division === "I" ? `${r.toNext} PR para Leyenda` : `${r.progress} / 100 PR para la siguiente división`;
   const vit = (d.showcase ?? []).slice(0, 3);
   return (
     <div className="hcard n6" style={{ background: RANK_FINISH[r.name] }}>
@@ -31,36 +32,51 @@ export function HunterCard({ d, showMedals = true }: { d: CardData; showMedals?:
           <span className="lbl" style={{ fontSize: 16 }}>Tarjeta de cazador</span>
           <span className="lbl" style={{ fontSize: 16 }}>T{d.season ?? 1}</span>
         </div>
-        <div className="row" style={{ gap: 10 }}>
-          <Identicon seed={d.userId} size={34} />
-          <b style={{ fontSize: 24, fontWeight: 800, lineHeight: 1 }}>{d.username}</b>
-        </div>
-        {d.title && (
-          <div className="row" style={{ gap: 7 }}>
-            {d.title.spec ? <MedalArt spec={d.title.spec} size={20} /> : d.title.legacy ? <Medal code={d.title.legacy as MedalCode} size={22} /> : null}
-            <span className="px lime" style={{ fontSize: 20 }}>{d.title.text}</span>
-          </div>
-        )}
-        <div className="row between" style={{ alignItems: "baseline" }}>
-          <span className="rank">{r.name} {r.division}</span>
-          <span className="mono lime nw" style={{ fontWeight: 700 }}>{fmtNum(d.pr)} PR</span>
-        </div>
-        <Prog filled={Math.round((r.progress / 100) * 20)} />
-        <span className="xs">{next}</span>
-        {showMedals && vit.length > 0 && (
-          <div className="hcard-vitrina">
-            <span className="lbl" style={{ fontSize: 16 }}>Vitrina</span>
-            <div className="vitrina">
-              {vit.map((m, i) => (
-                <div key={i} className="col" style={{ alignItems: "center", gap: 3, minWidth: 0 }}>
-                  <span className="medal-slot" style={{ height: 66 }}><MedalArt spec={m.spec} size={44} label={medalLabel(m)} /></span>
-                  <span className="xs" style={{ fontSize: 11, lineHeight: 1.15, textAlign: "center", overflowWrap: "anywhere" }}>{tierText(m)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <HunterSummary d={d} />
+        {showMedals && vit.length > 0 && <Vitrina medals={vit} />}
       </div>
     </div>
+  );
+}
+
+/**
+ * Cuerpo de la tarjeta: ícono, nombre, título, rango, PR y avance. `compact` pone el título bajo el nombre
+ * (tarjeta del perfil); `pr` permite pasar el PR ya armado (por ejemplo, con números que ruedan).
+ */
+export function HunterSummary({ d, compact, pr }: { d: CardData; compact?: boolean; pr?: ReactNode }) {
+  const r = rankFromPR(d.pr, d.leaderboardPosition);
+  const next = r.toNext === null ? "Leyenda de la temporada" : r.name === "Maestro Cazador" && r.division === "I" ? `${r.toNext} PR para Leyenda` : `${r.progress} / 100 PR para la siguiente división`;
+  const title = d.title && (
+    <div className="row" style={{ gap: compact ? 6 : 7 }}>
+      {d.title.spec ? <MedalArt spec={d.title.spec} size={compact ? 16 : 20} /> : d.title.legacy ? <Medal code={d.title.legacy as MedalCode} size={compact ? 18 : 22} /> : null}
+      <span className="px lime" style={{ fontSize: compact ? 18 : 20, lineHeight: 1 }}>{d.title.text}</span>
+    </div>
+  );
+  return (
+    <>
+      {compact ? (
+        <div className="row" style={{ gap: 10 }}>
+          <Identicon seed={d.userId} size={40} />
+          <div className="col" style={{ gap: 5, minWidth: 0 }}>
+            <b style={{ fontSize: 24, fontWeight: 800, lineHeight: 1 }}>{d.username}</b>
+            {title}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="row" style={{ gap: 10 }}>
+            <Identicon seed={d.userId} size={34} />
+            <b style={{ fontSize: 24, fontWeight: 800, lineHeight: 1 }}>{d.username}</b>
+          </div>
+          {title}
+        </>
+      )}
+      <div className="row between" style={{ alignItems: "baseline" }}>
+        <span className="rank">{r.name} {r.division}</span>
+        <span className="mono lime nw" style={{ fontWeight: 700 }}>{pr ?? fmtNum(d.pr)} PR</span>
+      </div>
+      <Prog filled={Math.round((r.progress / 100) * 20)} />
+      <span className="xs">{next}</span>
+    </>
   );
 }

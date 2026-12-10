@@ -15,6 +15,19 @@ export function MotionTier() {
     const mq = matchMedia("(prefers-reduced-motion: reduce)");
     const onChange = () => { if (readMotionPref() === "auto") document.documentElement.dataset.motion = mq.matches ? "off" : "full"; };
     mq.addEventListener("change", onChange);
+    // La tarjeta o medalla que tocas se vuelve el encabezado de la pantalla siguiente: solo ella lleva el nombre
+    // de la transición (si lo llevaran todas las de la lista, el navegador tendría que fotografiar cada una).
+    const onTap = (e: MouseEvent) => {
+      if (currentTier() !== "full") return;
+      const a = (e.target as Element | null)?.closest?.("a");
+      const el = a?.querySelector<HTMLElement>("[data-vt]");
+      if (!el) return;
+      document.querySelectorAll<HTMLElement>("[data-vt-on]").forEach((x) => { x.style.viewTransitionName = ""; delete x.dataset.vtOn; });
+      el.style.viewTransitionName = el.dataset.vt!;
+      el.dataset.vtOn = "1";
+      window.setTimeout(() => { el.style.viewTransitionName = ""; delete el.dataset.vtOn; }, 4000);
+    };
+    document.addEventListener("click", onTap, true);
     let raf = 0;
     let timer = 0;
     try {
@@ -40,7 +53,7 @@ export function MotionTier() {
         }, 1200);
       }
     } catch { /* sin almacenamiento: se queda el nivel inicial */ }
-    return () => { mq.removeEventListener("change", onChange); cancelAnimationFrame(raf); clearTimeout(timer); };
+    return () => { mq.removeEventListener("change", onChange); document.removeEventListener("click", onTap, true); cancelAnimationFrame(raf); clearTimeout(timer); };
   }, []);
   return null;
 }

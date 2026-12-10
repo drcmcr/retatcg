@@ -18,18 +18,37 @@ export default async function Ajustes() {
   return (
     <main className="screen">
       <TopBar title="Ajustes" back="/perfil" />
-      <div className="list">
-        {row("/perfil/editar", "user", "Cuenta y datos de Pocket", me.email ?? undefined)}
-      </div>
-      <SettingsToggles isPrivate={me.isPrivate} notify={(priv?.notify ?? {}) as Record<string, boolean>} reduceMotion={!!priv?.reduce_motion}
-        pocket={{ name: priv?.pocket_name ?? "", friendId: priv?.friend_id ?? "", tz: priv?.timezone ?? "America/Mexico_City" }} />
-      <div className="list">
-        {row("/ayuda", "info", "Ayuda y reglamento")}
-        {row("/ajustes/privacidad", "shield", "Privacidad y datos", "Descargar o eliminar")}
-        {row("/legal/privacidad", "doc", "Aviso de privacidad y términos")}
-        {row("/instalar", "phone", "Instalar la app y activar avisos")}
-      </div>
-      <form action={signOut}><button className="btn g"><Icon name="out" size={20} />Cerrar sesión</button></form>
+      {(me.isOrganizer || me.roles.length > 0) && (
+        <section className="col" style={{ gap: 8 }} aria-label="Staff">
+          <span className="lbl" style={{ fontSize: 16 }}>Staff</span>
+          <Link href="/staff" className="btn v n4"><Icon name="shield" size={20} />Panel del staff</Link>
+        </section>
+      )}
+      <section className="col" style={{ gap: 8 }} aria-label="Cuenta">
+        <span className="lbl" style={{ fontSize: 16 }}>Cuenta</span>
+        <div className="list">{row("/perfil/editar", "user", "Editar perfil y datos de Pocket", me.email ?? undefined)}</div>
+      </section>
+      <section className="col" style={{ gap: 8 }} aria-label="Avisos y privacidad">
+        <span className="lbl" style={{ fontSize: 16 }}>Avisos y privacidad</span>
+        <SettingsToggles isPrivate={me.isPrivate} notify={(priv?.notify ?? {}) as Record<string, boolean>} reduceMotion={!!priv?.reduce_motion}
+          pocket={{ name: priv?.pocket_name ?? "", friendId: priv?.friend_id ?? "", tz: priv?.timezone ?? "America/Mexico_City" }} />
+      </section>
+      <section className="col" style={{ gap: 8 }} aria-label="Ayuda">
+        <span className="lbl" style={{ fontSize: 16 }}>Ayuda</span>
+        <div className="list">
+          {row("/guia", "doc", "Guía de Reta", "Cómo funciona todo, paso a paso")}
+          {row("/ayuda", "info", "Preguntas frecuentes y reglamento")}
+          {row("/instalar", "phone", "Instalar la app y activar avisos")}
+        </div>
+      </section>
+      <section className="col" style={{ gap: 8 }} aria-label="Tus datos">
+        <span className="lbl" style={{ fontSize: 16 }}>Tus datos</span>
+        <div className="list">
+          {row("/ajustes/privacidad", "lock", "Privacidad y datos", "Descargar o eliminar")}
+          {row("/legal/privacidad", "doc", "Aviso de privacidad y términos")}
+        </div>
+      </section>
+      <form action={signOut}><button className="btn g n4"><Icon name="out" size={20} />Cerrar sesión</button></form>
       <p className="xs" style={{ textAlign: "center" }}>Reta no está afiliada a The Pokémon Company ni a Nintendo.</p>
     </main>
   );

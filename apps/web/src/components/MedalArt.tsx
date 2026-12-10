@@ -25,7 +25,7 @@ export function medalLabel(m: Pick<UserMedal, "name" | "tier" | "spec" | "editio
 export function MedalCell({ m, size = 52 }: { m: UserMedal; size?: number }) {
   return (
     <Link href={`/medalla/${m.id}`} className="medal-cell n4" aria-label={medalLabel(m)}>
-      <span className="medal-slot" style={{ height: Math.round((size * 48) / 32) }}><MedalArt spec={m.spec} size={size} /></span>
+      <span className="medal-slot" style={{ height: Math.round((size * 48) / 32) }}><span data-vt="vt-medalla" style={{ display: "block" }}><MedalArt spec={m.spec} size={size} /></span></span>
       <span className="medal-name">{m.name}</span>
       <span className="medal-tier">{tierText(m)}</span>
     </Link>

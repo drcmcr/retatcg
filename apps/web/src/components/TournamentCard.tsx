@@ -23,7 +23,7 @@ export function TournamentCard({ t, locked, href }: { t: TCard; locked?: string;
         </span>
         <span className="xs nw">{t.status === "registration" ? cat.pr : STATUS[t.status]}</span>
       </div>
-      <b style={{ fontSize: 18, lineHeight: 1.2 }}>{t.name}</b>
+      <b data-vt="vt-titulo" style={{ fontSize: 18, lineHeight: 1.2, alignSelf: "flex-start" }}>{t.name}</b>
       <span className="xs">{t.club ? `${t.club} · ` : ""}{t.status === "running" ? `Ronda ${t.current_round}` : fmtDateTime(t.starts_at)} · {PACE_LABEL[t.pace.kind]}</span>
       <div className="row between xs">
         <span>{formatLabel(t)}</span>

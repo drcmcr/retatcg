@@ -88,7 +88,7 @@ export default async function Torneo({ params, searchParams }: { params: Promise
         {t.status === "finished" && <span className="pill o">Terminado</span>}
         {t.status === "cancelled" && <span className="pill e">Cancelado</span>}
       </div>
-      <h1 className="t1">{t.name}</h1>
+      <h1 className="t1"><span className="vt-titulo" style={{ display: "inline-block" }}>{t.name}</span></h1>
       <span className="sm">{t.club ? `${t.club} · ` : ""}{fmtDateTime(t.starts_at)} · <span className="mono">{t.code}</span></span>
 
       <nav className="seg" aria-label="Secciones del torneo">

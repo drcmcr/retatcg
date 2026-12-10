@@ -6,6 +6,11 @@ import { Icon } from "@/components/Icon";
 import { Medal } from "@/components/Medal";
 import { Burst, CountUp, Decode, FlipList, Reveal } from "@/components/Motion";
 import { Identicon } from "@/components/Identicon";
+import { HunterSummary, type CardMedal } from "@/components/HunterCard";
+import { Fold, ProfileCard, Roll, Sheet } from "@/components/ProfileUI";
+import { Vitrina } from "@/components/Vitrina";
+import { tournamentMedalSpec } from "@reta/torneo";
+import { RANK_FINISH } from "@/lib/game";
 import { fmtNum } from "@/lib/format";
 import { currentTier, readMotionPref, setTierNow, type MotionTier } from "@/lib/motion";
 
@@ -56,6 +61,13 @@ function Demo({ title, note, children, onReplay }: { title: string; note: string
   );
 }
 
+// Tarjeta de ejemplo: medallas inventadas, sin datos reales.
+const DEMO_SHOWCASE: CardMedal[] = [
+  { name: "Liga Norte", tier: "campeon", edition: 1, total: 24, spec: tournamentMedalSpec("clasificatorio", false, { gem: "rombo", color: "cian", gradient: "lc" }, "campeon", 4) },
+  { name: "Reta Semanal", tier: "top", edition: 3, total: 16, spec: tournamentMedalSpec("comunitario", false, { gem: "circulo", color: "lima", gradient: "cv" }, "top", 4) },
+];
+const DEMO_CARD = { userId: "reta-demo-cazadora-nova", username: "Nova", pr: 742, season: 1, title: { text: "Campeona · Liga Norte", spec: DEMO_SHOWCASE[0]!.spec }, showcase: DEMO_SHOWCASE };
+
 const TIERS: [MotionTier | "auto", string][] = [["auto", "Automático"], ["full", "Completo"], ["lite", "Ligero"], ["off", "Sin movimiento"]];
 
 export function Lab({ tab }: { tab: "abiertos" | "pasados" }) {
@@ -68,6 +80,7 @@ export function Lab({ tab }: { tab: "abiertos" | "pasados" }) {
   const [resetMeter, setResetMeter] = useState(0);
   const [table, setTable] = useState([["kairo_mx", 9], ["lunaverde", 9], ["tú", 6], ["zurdo.mx", 6], ["mictlan99", 3]] as [string, number][]);
   const [done, setDone] = useState(3);
+  const [num, setNum] = useState(742);
   const autoTier = useRef<string>("");
 
   useEffect(() => {
@@ -114,7 +127,7 @@ export function Lab({ tab }: { tab: "abiertos" | "pasados" }) {
         </div>
       </Demo>
 
-      <Demo title="Hoja y aviso" note="La hoja sube desde abajo; el aviso cae desde arriba con un pequeño rebote.">
+      <Demo title="Hoja y aviso" note="La hoja sube desde abajo y la pantalla de atrás se encoge un poco (como en iOS); el aviso cae desde arriba con un pequeño rebote.">
         <div className="row" style={{ gap: 8 }}>
           <button className="btn s" onClick={() => setSheet(true)}>Abrir hoja</button>
           <button className="btn s" onClick={() => toast({ tone: "ok", text: "Resultado confirmado." })}>Mostrar aviso</button>
@@ -146,6 +159,43 @@ export function Lab({ tab }: { tab: "abiertos" | "pasados" }) {
           <div className="k n4 grow m-rise" style={{ "--i": 1 } as CSSProperties}><b>3.º</b><span>Lugar provisional</span></div>
           <div className="k n4 grow m-rise" style={{ "--i": 2 } as CSSProperties}><b className="lime">9</b><span>Puntos</span></div>
         </div>
+      </Demo>
+
+      <Demo title="Tarjeta del perfil" note="Toca la tarjeta o el ▼: se despliega completa en la misma pantalla, con la vitrina en su banner. El lápiz lleva a personalizarla.">
+        <ProfileCard persist="lab:tarjeta" finish={RANK_FINISH.Trampero!} season={1} editHref="/laboratorio"
+          summary={<HunterSummary d={DEMO_CARD} compact pr={<Roll value={fmtNum(num)} onceKey={key("roll-card")} />} />}
+          more={
+            <>
+              <div className="row between sm"><span>Lugar en el ranking</span><span style={{ color: "var(--ink)" }}>#27</span></div>
+              <div className="row between sm"><span>Mejor resultado</span><span style={{ color: "var(--ink)" }}>1.º de 24 · Liga Norte</span></div>
+              <Vitrina medals={DEMO_SHOWCASE} addHref="/laboratorio" />
+            </>
+          } />
+      </Demo>
+
+      <Demo title="Paneles que se abren" note="Cerrados dejan ver un resumen; al abrirlos crecen y su contenido sube. Tu teléfono recuerda cómo los dejaste.">
+        <Fold id="lab-meta" lead={<Icon name="flag" />} title="Próxima meta: Final de Temporada" sub="2 de 6 medallas Top · o 458 PR">
+          <span className="sm">Entras con una de estas dos: rango Cazador Experto o 6 medallas Top de comunitarios o más.</span>
+        </Fold>
+        <Fold id="lab-hist" lead={<Icon name="trophy" />} title="Historial · 9 torneos" sub="Último: Liga Norte, 1.º de 24">
+          <span className="sm">Aquí van tus últimos torneos con tu lugar y tu PR.</span>
+        </Fold>
+      </Demo>
+
+      <Demo title="Números que ruedan" note="Cada dígito gira como un contador mecánico hasta su valor. Si llega un dato nuevo en vivo, solo giran los dígitos que cambian.">
+        <div className="row" style={{ gap: 8 }}>
+          <div className="k n4 grow"><b><Roll value={fmtNum(num)} onceKey={key("roll-a")} /></b><span>PR</span></div>
+          <div className="k n4 grow"><b className="lime"><Roll value={`${Math.round((num % 97) + 3)} %`} onceKey={key("roll-b")} /></b><span>Victorias</span></div>
+        </div>
+        <button className="btn s sm" style={{ alignSelf: "flex-start" }} onClick={() => setNum((x) => x + 15 + Math.round(Math.random() * 180))}>Ganar PR</button>
+      </Demo>
+
+      <Demo title="La tarjeta se vuelve la pantalla" note="El nombre del torneo que tocas viaja y crece hasta el encabezado de la pantalla siguiente (solo en nivel completo).">
+        <Link href="/laboratorio/pantalla" className="box card n4 col" style={{ gap: 6, color: "inherit", textDecoration: "none" }}>
+          <span className="xs">Comunitario · Suizo de 4 rondas</span>
+          <b data-vt="vt-titulo" style={{ fontSize: 18, lineHeight: 1.2, alignSelf: "flex-start" }}>Copa de prueba</b>
+          <span className="xs">Viernes 18:00 · 8 / 32</span>
+        </Link>
       </Demo>
 
       <Demo title="Campeón" note="El lugar final cae en pixeles; el 1.º, 2.º y 3.º lugar llevan ráfaga." onReplay={() => again("campeon")}>
@@ -235,21 +285,18 @@ export function Lab({ tab }: { tab: "abiertos" | "pasados" }) {
 
       <Demo title="Jalar para recargar" note="Con la app instalada en tu pantalla de inicio: arriba de cualquier pantalla, jala hacia abajo hasta que la ficha se ponga verde y suelta. En el navegador se usa el gesto del navegador." />
 
-      <Demo title="Cambio de pantalla" note="La pantalla vieja se va rápido, la nueva llega con un fundido y sus tarjetas entran en cascada; el encabezado se queda firme. En navegadores viejos cambia sin animación.">
+      <Demo title="Cambio de pantalla" note="Hacia adelante, la pantalla nueva entra desde la derecha y la vieja se recorre; al volver, al revés. En nivel ligero es un fundido corto y en navegadores viejos cambia sin animación.">
         <Link href="/laboratorio/pantalla" className="btn g">Ir a otra pantalla</Link>
       </Demo>
 
       {sheet && (
-        <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) setSheet(false); }}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="Hoja de ejemplo">
-            <div className="grab" />
-            <b className="t2">Mensaje para kairo_mx</b>
+        <Sheet title="Mensaje para kairo_mx" onClose={() => setSheet(false)}>
+          {(close) => (
             <div className="list">
-              {["Ya estoy buscando partida", "Dame 2 minutos", "Buena partida"].map((t) => <button key={t} className="li n4" onClick={() => setSheet(false)}><Icon name="msg" size={20} /><span className="grow">{t}</span></button>)}
+              {["Ya estoy buscando partida", "Dame 2 minutos", "Buena partida"].map((t) => <button key={t} className="li n4" onClick={close}><Icon name="msg" size={20} /><span className="grow">{t}</span></button>)}
             </div>
-            <button className="btn s" onClick={() => setSheet(false)}>Cerrar</button>
-          </div>
-        </div>
+          )}
+        </Sheet>
       )}
     </main>
   );

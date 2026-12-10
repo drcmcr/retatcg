@@ -53,7 +53,7 @@ export default async function Medalla({ params }: { params: Promise<{ id: string
     <main className="screen">
       <TopBar title="" back={mine ? "/perfil/medallas" : owner ? `/jugador/${owner.username}` : "/"} />
       <div className="box n4 col" style={{ alignItems: "center", gap: 12, padding: "24px 12px 18px" }}>
-        <MedalArt spec={s} size={176} label={medalLabel(m)} />
+        <span className="vt-medalla" style={{ display: "block" }}><MedalArt spec={s} size={176} label={medalLabel(m)} /></span>
         <span className="px" style={{ fontSize: 22, color: "var(--ink-2)" }}>{tierText(m)} · {m.tier === "campeon" ? 3 : m.tier === "top" ? 2 : 1} {m.tier === "participante" ? "marca" : "marcas"}</span>
       </div>
       <div className="col" style={{ gap: 4 }}>

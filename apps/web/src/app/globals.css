@@ -234,7 +234,7 @@ a.li:hover, button.li:hover { background: #22222C; }
 .tcell .st { font-weight: 700; font-size: 13px; display: flex; gap: 6px; align-items: center; }
 .k { background: var(--surface); padding: 14px 16px; }
 .k b { display: block; font: 400 30px/1 var(--f-px20); white-space: nowrap; }
-.k span { font-size: 14px; color: var(--ink-2); }
+.k > span { font-size: 14px; color: var(--ink-2); }
 .smob { display: none; }
 @media (max-width: 1000px) {
   .desk { display: block; }
@@ -652,3 +652,80 @@ a.prize-ph:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; 
     .ptr { top: calc(env(safe-area-inset-top, 0px) + var(--ios-edge)); }
   }
 }
+
+/* ---------- vitrina en banner ----------
+   La palabra va en vertical (se lee de abajo hacia arriba) y ocupa el alto de los espacios. */
+.vit { display: flex; align-items: stretch; gap: 10px; padding: 8px 8px 8px 6px; background: var(--violet); }
+.vit-l { writing-mode: vertical-rl; rotate: 180deg; font: 400 31px/1 var(--f-px20); text-transform: uppercase; letter-spacing: .02em; text-align: center; color: var(--white); }
+.vit-g { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.vit-s { background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 8px 4px 6px; min-height: 100px; color: var(--ink-3); text-decoration: none; font-size: 11px; line-height: 1.2; text-align: center; }
+a.vit-s.empty { justify-content: center; color: var(--line); }
+a.vit-s.empty:hover { color: var(--ink); }
+
+/* ---------- tarjeta del perfil (desplegable) y paneles ---------- */
+.tg { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; cursor: pointer; padding: 0; background: var(--lime); color: var(--bg); box-shadow: 3px 3px 0 var(--violet); }
+.tg.sm { width: 36px; height: 36px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.tri { display: block; }
+[aria-expanded=true] .tri { rotate: 180deg; }
+.pcard .pc-sum { display: flex; flex-direction: column; gap: 9px; cursor: pointer; }
+/* Abrir y cerrar: la altura pasa de 0 a su tamaño con filas de grid (funciona en todos los navegadores). */
+.open-b { display: grid; grid-template-rows: 0fr; }
+.open-b > div { min-height: 0; overflow: hidden; }
+[data-open=true] > .open-b, [data-open=true] > .hcard-in > .open-b { grid-template-rows: 1fr; }
+.pc-more { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; margin-top: 2px; border-top: 1px solid var(--line-soft); }
+.fold { background: var(--surface); }
+.fold-h { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 12px; min-height: 64px; width: 100%; cursor: pointer; color: var(--ink); }
+.fold-h:focus-visible { outline: 3px solid var(--cyan); outline-offset: -3px; }
+.fold-h .ttl { font-weight: 700; display: block; }
+.fold-in { padding: 0 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.fold .lead { width: 40px; height: 40px; flex: none; display: grid; place-items: center; background: var(--card); }
+:root:is([data-motion=full], [data-motion=lite]) .tri { transition: rotate var(--t-base) var(--ease-pop); }
+:root[data-motion=full] .open-b { transition: grid-template-rows var(--t-slow) var(--ease-out); }
+:root[data-motion=full] [data-open=true] > .open-b > div > *, :root[data-motion=full] [data-open=true] > .hcard-in > .open-b > div > * { animation: m-rise var(--t-slow) var(--ease-out) both; }
+:root[data-motion=lite] [data-open=true] > .open-b > div > *, :root[data-motion=lite] [data-open=true] > .hcard-in > .open-b > div > * { animation: m-fade var(--t-fast) linear both; }
+
+/* ---------- números que ruedan ----------
+   Cada dígito es una columna 0-9 que se desliza (solo transform). El ancho lo marca el dígito real, invisible. */
+.roll { display: inline-flex; white-space: nowrap; }
+.rl-d { position: relative; display: inline-block; height: 1lh; overflow: hidden; vertical-align: bottom; }
+.rl-w { visibility: hidden; }
+.rl-s { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; text-align: center; }
+.rl-s > span { display: block; height: 1lh; }
+:root[data-motion=full] .rl-s { transition: transform 700ms cubic-bezier(.16, 1, .3, 1); transition-delay: calc(var(--k, 0) * 70ms); }
+:root[data-motion=lite] .rl-s { transition: transform 260ms var(--ease-out); }
+.roll.reset .rl-s { transition: none !important; }
+
+/* ---------- hoja que sube con la pantalla de fondo encogida (como en iOS) ----------
+   Solo las hojas que van directo en <body> (no quedan dentro de lo que se encoge). En "lite" la pantalla no se mueve. */
+.sheet-back.portal { z-index: 50; }
+:root[data-motion=full] .app > .screen { transition: scale var(--t-slow) var(--ease-out), opacity var(--t-slow) var(--ease-out); transform-origin: 50% var(--sheet-y, 50vh); }
+:root[data-motion=full]:has(body > .sheet-back.portal:not(.out)) .app > .screen { scale: .93; opacity: .6; }
+@keyframes m-sheet-out { to { translate: 0 100%; } }
+:root:is([data-motion=full], [data-motion=lite]) .sheet-back.out { animation: m-out var(--t-fast) linear both; }
+:root:is([data-motion=full], [data-motion=lite]) .sheet-back.out .sheet { animation: m-sheet-out var(--t-fast) var(--ease-in) both; }
+
+/* ---------- pantallas que entran por dirección (solo "full"; "lite" sigue con el fundido corto) ----------
+   Adelante: la nueva entra desde la derecha y la vieja se recorre un poco a la izquierda y se oscurece.
+   Atrás: al revés. La barra inferior no se mueve. */
+@keyframes m-push-in { from { translate: 100% 0; } }
+@keyframes m-push-out { to { translate: -26% 0; opacity: .35; } }
+@keyframes m-pull-in { from { translate: -26% 0; opacity: .35; } }
+@keyframes m-pull-out { to { translate: 100% 0; } }
+:root[data-motion=full]::view-transition-new(.vt-forward) { animation: 340ms cubic-bezier(.2, .9, .25, 1) both m-push-in; box-shadow: -10px 0 24px rgba(0, 0, 0, .45); }
+:root[data-motion=full]::view-transition-old(.vt-forward) { animation: 340ms cubic-bezier(.2, .9, .25, 1) both m-push-out; }
+:root[data-motion=full]::view-transition-new(.vt-back) { animation: 300ms cubic-bezier(.2, .9, .25, 1) both m-pull-in; }
+:root[data-motion=full]::view-transition-old(.vt-back) { animation: 300ms cubic-bezier(.2, .9, .25, 1) both m-pull-out; z-index: 1; box-shadow: -10px 0 24px rgba(0, 0, 0, .45); }
+::view-transition-old(.vt-forward) { animation: 110ms var(--ease-in) both m-out; }
+::view-transition-new(.vt-forward) { animation: 200ms var(--ease-out) 90ms both m-fade; }
+/* Encabezado: al ir adelante o atrás, el título nuevo llega con un fundido corto en lugar de cambiar de golpe. */
+@keyframes m-title-in { from { opacity: 0; translate: 16px 0; } }
+:root[data-motion=full]:active-view-transition-type(nav-forward)::view-transition-new(encabezado) { animation: 260ms var(--ease-out) 60ms both m-title-in; }
+:root[data-motion=full]:active-view-transition-type(nav-back)::view-transition-new(encabezado) { animation: 220ms var(--ease-out) both m-fade; }
+
+/* ---------- la tarjeta que tocaste se vuelve el encabezado de la pantalla siguiente ----------
+   El nombre se pone solo en lo que tocaste (ver MotionTier); en la pantalla de destino ya está fijo. */
+.vt-titulo { view-transition-name: vt-titulo; }
+.vt-medalla { view-transition-name: vt-medalla; }
+::view-transition-group(vt-titulo), ::view-transition-group(vt-medalla) { animation-duration: 380ms; animation-timing-function: cubic-bezier(.2, .9, .25, 1); z-index: 6; }
+::view-transition-old(vt-titulo), ::view-transition-new(vt-titulo), ::view-transition-old(vt-medalla), ::view-transition-new(vt-medalla) { animation-duration: 380ms; }
+:root[data-motion=full]:active-view-transition-type(nav-back)::view-transition-old(vt-titulo), :root[data-motion=full]:active-view-transition-type(nav-back)::view-transition-old(vt-medalla) { animation: 300ms cubic-bezier(.2, .9, .25, 1) both m-pull-out; }
