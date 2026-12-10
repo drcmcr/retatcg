@@ -40,9 +40,11 @@ export default async function Comunidad({ searchParams }: { searchParams: Promis
           <div className="list">
             {rows.map((r, i) => {
               const rk = rankFromPR(r.pr, i + 1);
+              // Empates comparten lugar; sin PR todavía no hay lugar.
+              const place = r.pr > 0 ? rows.findIndex((x) => x.pr === r.pr) + 1 : null;
               return (
                 <Link key={r.user_id} href={`/jugador/${r.username}`} className="li n4" style={{ minHeight: 52, padding: "8px 12px", boxShadow: r.user_id === me.id ? "inset 0 0 0 2px var(--lime)" : undefined }}>
-                  <span className="px20" style={{ width: 30, fontSize: 22, color: i === 0 ? "var(--lime)" : undefined }}>{i + 1}</span>
+                  <span className="px20" style={{ width: 30, fontSize: 22, color: place === 1 ? "var(--lime)" : undefined }}>{place ?? "–"}</span>
                   <Identicon seed={r.user_id} size={30} />
                   <span className="grow"><span className="ttl">{r.username}</span><span className="xs">{rk.name}</span></span>
                   <span className="mono nw">{fmtNum(r.pr)}</span>
@@ -52,7 +54,7 @@ export default async function Comunidad({ searchParams }: { searchParams: Promis
             {!rows.length && <p className="sm">Todavía no hay PR esta temporada. ¡Juega un torneo Comunitario!</p>}
           </div>
           <div className="li n4 stick-bottom" style={{ boxShadow: "inset 0 0 0 2px var(--lime)" }}>
-            <span className="px20" style={{ width: 40, fontSize: 22 }}>{myPos}</span>
+            <span className="px20" style={{ width: 40, fontSize: 22 }}>{me.pr > 0 ? myPos : "–"}</span>
             <Identicon seed={me.id} size={30} />
             <span className="grow"><span className="ttl">{me.username}</span><span className="xs">{rankFromPR(me.pr).name}</span></span>
             <span className="mono nw">{fmtNum(me.pr)}</span>

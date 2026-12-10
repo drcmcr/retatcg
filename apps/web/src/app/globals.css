@@ -640,3 +640,15 @@ a.prize-ph:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; 
 
 /* Barra de estado en apps instaladas (iOS): franja sólida del alto del área segura, encima del contenido que se desplaza. */
 .sbar { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 45; pointer-events: none; }
+/* iOS 26 en app instalada: el difuminado del sistema baja unos 36 px más que la barra de estado.
+   La franja sólida cubre esa zona y el contenido empieza debajo, así nada legible queda difuminado. */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root { --ios-edge: 36px; }
+    .sbar { height: calc(env(safe-area-inset-top, 0px) + var(--ios-edge)); }
+    .screen, .guide { padding-top: calc(env(safe-area-inset-top, 0px) + var(--ios-edge) + 8px); }
+    .smob, .lp-top { padding-top: calc(env(safe-area-inset-top, 0px) + var(--ios-edge)); }
+    .toast { top: calc(env(safe-area-inset-top, 0px) + var(--ios-edge) + 4px); }
+    .ptr { top: calc(env(safe-area-inset-top, 0px) + var(--ios-edge)); }
+  }
+}
