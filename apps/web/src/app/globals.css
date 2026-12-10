@@ -707,20 +707,20 @@ a.vit-s.empty:hover { color: var(--ink); }
 /* ---------- pantallas que entran por dirección (solo "full"; "lite" sigue con el fundido corto) ----------
    Adelante: la nueva entra desde la derecha y la vieja se recorre un poco a la izquierda y se oscurece.
    Atrás: al revés. La barra inferior no se mueve. */
-@keyframes m-push-in { from { translate: 100% 0; } }
-@keyframes m-push-out { to { translate: -26% 0; opacity: .35; } }
-@keyframes m-pull-in { from { translate: -26% 0; opacity: .35; } }
-@keyframes m-pull-out { to { translate: 100% 0; } }
-:root[data-motion=full]::view-transition-new(.vt-forward) { animation: 340ms cubic-bezier(.2, .9, .25, 1) both m-push-in; box-shadow: -10px 0 24px rgba(0, 0, 0, .45); }
-:root[data-motion=full]::view-transition-old(.vt-forward) { animation: 340ms cubic-bezier(.2, .9, .25, 1) both m-push-out; }
+/* La foto de la pantalla vieja no se desliza: en páginas largas Safari la toma desde arriba y no desde donde
+   estabas, y se veía otra parte de la página moviéndose. Se apaga casi al instante y la nueva entra deslizándose. */
+@keyframes m-push-in { from { translate: 34% 0; opacity: 0; } 35% { opacity: 1; } }
+@keyframes m-pull-in { from { translate: -24% 0; opacity: 0; } 35% { opacity: 1; } }
+@keyframes m-gone { from { opacity: 1; } to { opacity: 0; } }
+:root[data-motion=full]::view-transition-old(.vt-forward), :root[data-motion=full]::view-transition-old(.vt-back) { animation: 70ms linear both m-gone; }
+:root[data-motion=full]::view-transition-new(.vt-forward) { animation: 320ms cubic-bezier(.2, .9, .25, 1) both m-push-in; }
 :root[data-motion=full]::view-transition-new(.vt-back) { animation: 300ms cubic-bezier(.2, .9, .25, 1) both m-pull-in; }
-:root[data-motion=full]::view-transition-old(.vt-back) { animation: 300ms cubic-bezier(.2, .9, .25, 1) both m-pull-out; z-index: 1; box-shadow: -10px 0 24px rgba(0, 0, 0, .45); }
 ::view-transition-old(.vt-forward) { animation: 110ms var(--ease-in) both m-out; }
 ::view-transition-new(.vt-forward) { animation: 200ms var(--ease-out) 90ms both m-fade; }
 /* Encabezado: al ir adelante o atrás, el título nuevo llega con un fundido corto en lugar de cambiar de golpe. */
 @keyframes m-title-in { from { opacity: 0; translate: 16px 0; } }
-:root[data-motion=full]:active-view-transition-type(nav-forward)::view-transition-new(encabezado) { animation: 260ms var(--ease-out) 60ms both m-title-in; }
-:root[data-motion=full]:active-view-transition-type(nav-back)::view-transition-new(encabezado) { animation: 220ms var(--ease-out) both m-fade; }
+:root[data-motion=full]:active-view-transition-type(nav-forward)::view-transition-new(encabezado) { animation: 260ms var(--ease-out) 70ms both m-title-in; }
+:root[data-motion=full]:active-view-transition-type(nav-back)::view-transition-new(encabezado) { animation: 220ms var(--ease-out) 70ms both m-fade; }
 
 /* ---------- la tarjeta que tocaste se vuelve el encabezado de la pantalla siguiente ----------
    El nombre se pone solo en lo que tocaste (ver MotionTier); en la pantalla de destino ya está fijo. */
@@ -728,4 +728,22 @@ a.vit-s.empty:hover { color: var(--ink); }
 .vt-medalla { view-transition-name: vt-medalla; }
 ::view-transition-group(vt-titulo), ::view-transition-group(vt-medalla) { animation-duration: 380ms; animation-timing-function: cubic-bezier(.2, .9, .25, 1); z-index: 6; }
 ::view-transition-old(vt-titulo), ::view-transition-new(vt-titulo), ::view-transition-old(vt-medalla), ::view-transition-new(vt-medalla) { animation-duration: 380ms; }
-:root[data-motion=full]:active-view-transition-type(nav-back)::view-transition-old(vt-titulo), :root[data-motion=full]:active-view-transition-type(nav-back)::view-transition-old(vt-medalla) { animation: 300ms cubic-bezier(.2, .9, .25, 1) both m-pull-out; }
+/* Si el título o la medalla solo existen en una de las dos pantallas (no viajan), no flotan encima de la otra:
+   la vieja se va con la pantalla y la nueva aparece con ella. */
+::view-transition-old(vt-titulo):only-child, ::view-transition-old(vt-medalla):only-child { animation: 70ms linear both m-gone; }
+::view-transition-new(vt-titulo):only-child, ::view-transition-new(vt-medalla):only-child { animation: 240ms var(--ease-out) 70ms both m-fade; }
+
+/* ---------- foil en movimiento (medallas y marcos de la tarjeta) ----------
+   Una capa tornasol del doble de tamaño que se recorre con --fx/--fy (-1 a 1), que pone lib/foil.ts según la
+   inclinación del teléfono, el desplazamiento o el dedo. Solo transform. En "lite" y "off" se queda quieta. */
+:root { --holo: linear-gradient(115deg, transparent 18%, rgba(154, 247, 230, .95) 28%, rgba(201, 182, 255, .95) 36%, rgba(255, 198, 229, .95) 44%, rgba(255, 241, 168, .95) 52%, transparent 62%, transparent 70%, rgba(201, 182, 255, .8) 78%, rgba(154, 247, 230, .8) 84%, transparent 92%); }
+.hcard { position: relative; isolation: isolate; }
+.hcard > .hcard-in { position: relative; z-index: 1; }
+.foil-x { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: overlay; opacity: .85; }
+.foil-x::before { content: ""; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; background: var(--holo); transform: translate3d(calc(var(--fx, 0) * 24%), calc(var(--fy, 0) * 18%), 0); }
+.medal .foil-x { mix-blend-mode: soft-light; opacity: 1; }
+.medal > svg { position: relative; z-index: 1; }
+.foil-g { mix-blend-mode: overlay; opacity: .9; }
+.foil-r { transform: translate(calc(var(--fx, 0) * 14px), calc(var(--fy, 0) * 10px)); }
+:root[data-motion=full] .foil-x::before, :root[data-motion=full] .foil-r { transition: transform 140ms linear; }
+@media (prefers-reduced-motion: reduce) { .foil-x::before, .foil-r { transform: none; transition: none; } }

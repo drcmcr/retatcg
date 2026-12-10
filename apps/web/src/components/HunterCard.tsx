@@ -26,7 +26,8 @@ export function HunterCard({ d, showMedals = true }: { d: CardData; showMedals?:
   const r = rankFromPR(d.pr, d.leaderboardPosition);
   const vit = (d.showcase ?? []).slice(0, 3);
   return (
-    <div className="hcard n6" style={{ background: RANK_FINISH[r.name] }}>
+    <div className="hcard n6 foil-on" style={{ background: RANK_FINISH[r.name] }}>
+      <span className="foil-x" aria-hidden="true" />
       <div className="hcard-in n6">
         <div className="row between">
           <span className="lbl" style={{ fontSize: 16 }}>Tarjeta de cazador</span>

@@ -2,6 +2,7 @@
 // Piezas de movimiento: nivel adaptativo, contraseña que se "descifra", números que cuentan y ráfaga pixel.
 // Todo respeta data-motion (full / lite / off) y no repite celebraciones al refrescar en vivo.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { startFoil } from "@/lib/foil";
 import { currentTier, easeOut, firstTime, isHydrated, markHydrated, readMotionPref } from "@/lib/motion";
 
 /**
@@ -28,6 +29,7 @@ export function MotionTier() {
       window.setTimeout(() => { el.style.viewTransitionName = ""; delete el.dataset.vtOn; }, 4000);
     };
     document.addEventListener("click", onTap, true);
+    const stopFoil = startFoil();
     let raf = 0;
     let timer = 0;
     try {
@@ -53,7 +55,7 @@ export function MotionTier() {
         }, 1200);
       }
     } catch { /* sin almacenamiento: se queda el nivel inicial */ }
-    return () => { mq.removeEventListener("change", onChange); document.removeEventListener("click", onTap, true); cancelAnimationFrame(raf); clearTimeout(timer); };
+    return () => { mq.removeEventListener("change", onChange); document.removeEventListener("click", onTap, true); stopFoil(); cancelAnimationFrame(raf); clearTimeout(timer); };
   }, []);
   return null;
 }

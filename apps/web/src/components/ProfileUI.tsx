@@ -42,7 +42,8 @@ export function ProfileCard({ finish, season, editHref, username, summary, more,
   const [share, setShare] = useState(false);
   const id = useId();
   return (
-    <div className="hcard n6 pcard" style={{ background: finish }}>
+    <div className="hcard n6 pcard foil-on" style={{ background: finish }}>
+      <span className="foil-x" aria-hidden="true" />
       <div className="hcard-in n6" data-open={open}>
         <div className="row" style={{ gap: 6 }}>
           <span className="lbl grow" style={{ fontSize: 16 }}>Tarjeta de cazador · T{season}</span>
