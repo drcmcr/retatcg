@@ -44,6 +44,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT }} />
       </head>
       <body>
+        {/* iOS 26 difumina lo que queda bajo la barra de estado en apps instaladas; una franja sólida fija lo evita. */}
+        <div className="sbar" aria-hidden="true" />
         <ToastProvider>{children}</ToastProvider>
         <MotionTier />
         <PullToRefresh />

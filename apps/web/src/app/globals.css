@@ -637,3 +637,6 @@ a.prize-ph:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; 
 /* Vitrina de exclusivas dentro de la tarjeta de cazador. */
 .hcard-vitrina { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .hcard-vitrina .vitrina { flex: 1; max-width: 230px; }
+
+/* Barra de estado en apps instaladas (iOS): franja sólida del alto del área segura, encima del contenido que se desplaza. */
+.sbar { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 45; pointer-events: none; }
