@@ -42,9 +42,19 @@ export default async function Inicio() {
           {banner.ends && <Countdown to={banner.ends} className="mono" />}
         </Link>
       )}
+      {/* Sin vitrina: la vitrina vive en Perfil. Así Inicio cabe en una pantalla y no se esconde nada con un scroll mínimo. */}
       <Link href="/perfil" style={{ textDecoration: "none", color: "inherit" }} aria-label="Ver mi perfil">
-        <HunterCard d={{ userId: me.id, username: me.username, pr: me.pr, season: me.season?.id, title: cm.title, showcase: cm.showcase }} />
+        <HunterCard showMedals={false} d={{ userId: me.id, username: me.username, pr: me.pr, season: me.season?.id, title: cm.title, showcase: cm.showcase }} />
       </Link>
+      {me.season && (
+        <section className="col" style={{ gap: 6 }}>
+          <div className="row between">
+            <span className="lbl">{me.season.name}</span>
+            <span className="xs">Faltan {seasonDays} días</span>
+          </div>
+          <Prog filled={Math.max(1, Math.round(20 - (seasonDays / 92) * 20))} />
+        </section>
+      )}
       {mine.length === 0 ? (
         <Empty icon="trophy" title="Encuentra tu primera reta">
           <p className="sm">Inscríbete a un torneo abierto o entra con el código que te dio el organizador.</p>
@@ -87,15 +97,6 @@ export default async function Inicio() {
         <span className="grow"><span className="ttl">Invita a tus amigos</span><span className="xs">Insignias, inscripción anticipada y la campaña de diciembre</span></span>
         <Icon name="right" size={20} />
       </Link>
-      {me.season && (
-        <section className="col" style={{ gap: 6 }}>
-          <div className="row between">
-            <span className="lbl">{me.season.name}</span>
-            <span className="xs">Faltan {seasonDays} días</span>
-          </div>
-          <Prog filled={Math.max(1, Math.round(20 - (seasonDays / 92) * 20))} />
-        </section>
-      )}
     </main>
   );
 }
