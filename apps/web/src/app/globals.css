@@ -733,17 +733,43 @@ a.vit-s.empty:hover { color: var(--ink); }
 ::view-transition-old(vt-titulo):only-child, ::view-transition-old(vt-medalla):only-child { animation: 70ms linear both m-gone; }
 ::view-transition-new(vt-titulo):only-child, ::view-transition-new(vt-medalla):only-child { animation: 240ms var(--ease-out) 70ms both m-fade; }
 
-/* ---------- foil en movimiento (medallas y marcos de la tarjeta) ----------
-   Una capa tornasol del doble de tamaño que se recorre con --fx/--fy (-1 a 1), que pone lib/foil.ts según la
-   inclinación del teléfono, el desplazamiento o el dedo. Solo transform. En "lite" y "off" se queda quieta. */
-:root { --holo: linear-gradient(115deg, transparent 18%, rgba(154, 247, 230, .95) 28%, rgba(201, 182, 255, .95) 36%, rgba(255, 198, 229, .95) 44%, rgba(255, 241, 168, .95) 52%, transparent 62%, transparent 70%, rgba(201, 182, 255, .8) 78%, rgba(154, 247, 230, .8) 84%, transparent 92%); }
+/* ---------- foil vivo (medallas y marcos de la tarjeta) ----------
+   No agrega colores: mueve la luz y la sombra de los degradados que ya usa cada acabado (--c1 oscuro, --c2 medio,
+   --c3 claro; ver lib/foil-palette.ts). Dos capas:
+   1. Flujo: un remolino de esos colores, desenfocado una sola vez, que gira lento (como metal líquido) y se recorre
+      con la inclinación, el desplazamiento o el dedo (--fx/--fy, lib/foil.ts). Se mezcla con "overlay": aclara y
+      oscurece el acabado sin taparlo.
+   2. Destello: una línea de luz estrecha y nítida que cruza con la inclinación, como el reflejo de una lámpara.
+   Solo se anima transform/rotate/translate. Gira solo si está en pantalla (.foil-live) y en nivel completo;
+   en ligero y sin movimiento se queda quieto en una posición bonita. */
 .hcard { position: relative; isolation: isolate; }
 .hcard > .hcard-in { position: relative; z-index: 1; }
-.foil-x { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: overlay; opacity: .85; }
-.foil-x::before { content: ""; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; background: var(--holo); transform: translate3d(calc(var(--fx, 0) * 24%), calc(var(--fy, 0) * 18%), 0); }
-.medal .foil-x { mix-blend-mode: soft-light; opacity: 1; }
+.fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fx-f { mix-blend-mode: hard-light; opacity: .75; }
+.fx-s { mix-blend-mode: screen; opacity: .9; }
+.fx-flow { position: absolute; left: -80%; top: -80%; width: 260%; height: 260%; transform: translate3d(calc(var(--fx, 0) * 22%), calc(var(--fy, 0) * 22%), 0); }
+.fx-flow::before { content: ""; position: absolute; inset: 0; rotate: 35deg;
+  background: conic-gradient(from 0deg at 50% 50%, var(--c1), var(--c3) 14%, var(--c2) 26%, var(--c1) 40%, var(--c3) 55%, var(--c2) 68%, var(--c1) 82%, var(--c3) 92%, var(--c1));
+  filter: blur(6px); }
+.fx-shine { position: absolute; left: -100%; top: -100%; width: 300%; height: 300%;
+  background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, .14) 44%, rgba(255, 255, 255, .8) 49.3%, #fff 50%, rgba(255, 255, 255, .8) 50.7%, rgba(255, 255, 255, .14) 56%, transparent 64%);
+  transform: translate3d(calc(var(--fx, 0) * 30%), calc(var(--fy, 0) * 14%), 0); }
+/* Medallas: las capas se recortan con la silueta (--sil). */
+.mf { position: relative; display: block; flex: none; }
+.mf > svg { position: relative; }
+.mf > .fx { -webkit-mask: var(--sil) center / 100% 100% no-repeat; mask: var(--sil) center / 100% 100% no-repeat; }
+.mf > .fx-f { opacity: .8; }
+/* Azulejos de medalla (sistema anterior): el ícono queda encima del foil. */
+.medal { --c1: #5820FF; --c2: #01EEFE; --c3: #AAFF01; }
 .medal > svg { position: relative; z-index: 1; }
-.foil-g { mix-blend-mode: overlay; opacity: .9; }
-.foil-r { transform: translate(calc(var(--fx, 0) * 14px), calc(var(--fy, 0) * 10px)); }
-:root[data-motion=full] .foil-x::before, :root[data-motion=full] .foil-r { transition: transform 140ms linear; }
-@media (prefers-reduced-motion: reduce) { .foil-x::before, .foil-r { transform: none; transition: none; } }
+/* Marco de la tarjeta: el flujo un poco más suave para que el texto de adentro no compita. */
+.hcard > .fx-f { opacity: 1; }
+/* Movimiento: el remolino gira solo (lento) y el destello va y viene; la inclinación se suma encima. */
+@keyframes fx-swirl { to { rotate: 395deg; } }
+/* El destello cruza de lado a lado y descansa, como cuando la luz pega en el metal al moverlo. Cada medalla
+   tiene su propio retraso (--fxd) para que no brillen todas a la vez. */
+@keyframes fx-glint { 0% { translate: -40% -14%; } 38% { translate: 40% 14%; } 100% { translate: 40% 14%; } }
+:root[data-motion=full] .foil-live .fx-flow::before { animation: fx-swirl 9s linear infinite; }
+:root[data-motion=full] .foil-live .fx-shine { animation: fx-glint 4.8s cubic-bezier(.45, 0, .2, 1) var(--fxd, 0s) infinite; }
+:root[data-motion=full] .fx-flow, :root[data-motion=full] .fx-shine { transition: transform 160ms linear; }
+@media (prefers-reduced-motion: reduce) { .fx-flow::before, .fx-shine { animation: none !important; } .fx-flow, .fx-shine { transform: none; } }

@@ -15,7 +15,8 @@ export function startFoil(): () => void {
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const el = e.target as HTMLElement;
-      if (e.isIntersecting) visible.add(el); else visible.delete(el);
+      // Solo gira lo que está en pantalla: fuera de ella no gasta.
+      if (e.isIntersecting) { visible.add(el); el.classList.add("foil-live"); } else { visible.delete(el); el.classList.remove("foil-live"); }
     }
   });
   const seen = new WeakSet<Element>();

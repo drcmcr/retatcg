@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { createPortal } from "react-dom";
 import Link from "@/components/Link";
 import { Icon } from "@/components/Icon";
+import { rankFoil } from "@/lib/foil-palette";
 import { currentTier, firstTime, isHydrated } from "@/lib/motion";
 import { ShareCard } from "@/app/(app)/perfil/compartir/ShareCard";
 
@@ -35,15 +36,16 @@ export function Tri({ size = 24 }: { size?: number }) {
 }
 
 /** Tarjeta de cazador del perfil: cerrada muestra lo principal; el ▼ o tocarla la despliega en la misma pantalla. */
-export function ProfileCard({ finish, season, editHref, username, summary, more, persist = "perfil:tarjeta" }: {
-  finish: string; season: number; editHref: string; username?: string; summary: ReactNode; more: ReactNode; persist?: string;
+export function ProfileCard({ finish, rank, season, editHref, username, summary, more, persist = "perfil:tarjeta" }: {
+  finish: string; rank: string; season: number; editHref: string; username?: string; summary: ReactNode; more: ReactNode; persist?: string;
 }) {
   const [open, setOpen] = usePersisted(persist, false);
   const [share, setShare] = useState(false);
   const id = useId();
   return (
-    <div className="hcard n6 pcard foil-on" style={{ background: finish }}>
-      <span className="foil-x" aria-hidden="true" />
+    <div className="hcard n6 pcard foil-on" style={{ background: finish, ...rankFoil(rank) }}>
+      <span className="fx fx-f" aria-hidden="true"><span className="fx-flow" /></span>
+      <span className="fx fx-s" aria-hidden="true"><span className="fx-shine" /></span>
       <div className="hcard-in n6" data-open={open}>
         <div className="row" style={{ gap: 6 }}>
           <span className="lbl grow" style={{ fontSize: 16 }}>Tarjeta de cazador · T{season}</span>

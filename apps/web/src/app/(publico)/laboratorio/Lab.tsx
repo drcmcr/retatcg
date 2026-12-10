@@ -162,7 +162,7 @@ export function Lab({ tab }: { tab: "abiertos" | "pasados" }) {
       </Demo>
 
       <Demo title="Tarjeta del perfil" note="Toca la tarjeta o el ▼: se despliega completa en la misma pantalla, con la vitrina en su banner. El lápiz lleva a personalizarla.">
-        <ProfileCard persist="lab:tarjeta" finish={RANK_FINISH.Trampero!} season={1} editHref="/laboratorio"
+        <ProfileCard persist="lab:tarjeta" finish={RANK_FINISH.Trampero!} rank="Trampero" season={1} editHref="/laboratorio"
           summary={<HunterSummary d={DEMO_CARD} compact pr={<Roll value={fmtNum(num)} onceKey={key("roll-card")} />} />}
           more={
             <>

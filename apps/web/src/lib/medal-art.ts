@@ -99,7 +99,7 @@ const DEFS = `<defs>
 </defs>`;
 
 /** Acabado según el lugar: degradado de marca, metálico (u holográfico en especiales así anunciadas) o plano. */
-function finishOf(spec: Pick<MedalSpec, "gradient" | "holoTop">, tier: MedalTier): "lc" | "cv" | "iso" | "metal" | "flat" {
+export function finishOf(spec: Pick<MedalSpec, "gradient" | "holoTop">, tier: MedalTier): "lc" | "cv" | "iso" | "metal" | "flat" {
   if (tier === "campeon") return spec.gradient;
   if (tier === "top") return spec.holoTop ? "iso" : "metal";
   return "flat";
@@ -107,10 +107,10 @@ function finishOf(spec: Pick<MedalSpec, "gradient" | "holoTop">, tier: MedalTier
 const FILL = { lc: "url(#rg-lc)", cv: "url(#rg-cv)", iso: "url(#rg-iso)", metal: "url(#rg-metal)", flat: "#6E6E7A" } as const;
 const MARKS: Record<MedalTier, number> = { campeon: 3, top: 2, participante: 1 };
 
-const cache = new Map<string, { inner: string; h: number }>();
+const cache = new Map<string, { inner: string; h: number; sil: string }>();
 
 /** Cuerpo del SVG (sin la etiqueta svg) y alto de la cuadrícula. */
-export function medalBody(spec: MedalSpec): { inner: string; h: number } {
+export function medalBody(spec: MedalSpec): { inner: string; h: number; sil: string } {
   const id = JSON.stringify([spec.base, spec.gems, spec.gem, spec.color, spec.gradient, spec.ribbon, spec.tier, spec.holoTop ?? false]);
   const hit = cache.get(id);
   if (hit) return hit;
@@ -169,7 +169,16 @@ export function medalBody(spec: MedalSpec): { inner: string; h: number } {
   for (let k = 0; k < n; k++) for (const d of [0, 1]) for (const e of [0, 1]) pips.push(key(x0 + k * 3 + d, 33 + e));
   s.push(`<path d="${path(pips)}" fill="${finish === "flat" ? "#B4B4BE" : "#F4F4F5"}"/>`);
   s.push("</g>");
-  const out = { inner: DEFS + s.join(""), h: 36 + off };
+  // Silueta (un solo trazo blanco) para recortar el foil animado a la forma de la medalla.
+  const ribbonCells: Cell[] = [];
+  if (spec.ribbon) {
+    for (let y = 0; y < 14; y++) {
+      const a = Math.floor(7 + y * 0.32);
+      for (let x = a; x < 32 - a; x++) ribbonCells.push(key(x, y));
+    }
+  }
+  const sil = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 ${36 + off}" shape-rendering="crispEdges"><path d="${path(ribbonCells)}" fill="#fff"/><g transform="translate(0 ${off})"><path d="${path([...all, ...pips])}" fill="#fff"/></g></svg>`;
+  const out = { inner: DEFS + s.join(""), h: 36 + off, sil };
   cache.set(id, out);
   return out;
 }

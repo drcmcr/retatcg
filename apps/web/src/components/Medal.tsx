@@ -13,7 +13,8 @@ export function Medal({ code, size = 48, state = "on" }: { code: MedalCode; size
       aria-label={`${MEDAL_INFO[code].name}${state === "off" ? ", pendiente" : ""}`}
       style={{ width: size, height: size, background: art.grad }}
     >
-      {state !== "off" && <span className="foil-x" aria-hidden="true" />}
+      {state !== "off" && <span className="fx fx-f" aria-hidden="true"><span className="fx-flow" /></span>}
+      {state !== "off" && <span className="fx fx-s" aria-hidden="true"><span className="fx-shine" /></span>}
       <svg width={px} height={px} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
         <path fill="currentColor" d={MEDAL_D[art.icon]} />
       </svg>

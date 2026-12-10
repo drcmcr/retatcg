@@ -38,6 +38,7 @@ export default async function Perfil() {
       {me.deletingAt && <Link href="/ajustes/privacidad" className="banner err n4">Tu cuenta se borrará pronto. Toca para cancelar.</Link>}
       <ProfileCard
         finish={RANK_FINISH[r.name] ?? "#4A4A56"}
+        rank={r.name}
         season={me.season?.id ?? 1}
         editHref="/perfil/personalizar"
         username={me.username}

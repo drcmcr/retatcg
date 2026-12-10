@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Identicon } from "@/components/Identicon";
+import { rankFoil } from "@/lib/foil-palette";
 import { Medal } from "@/components/Medal";
 import { MedalArt } from "@/components/MedalArt";
 import { Vitrina } from "@/components/Vitrina";
@@ -26,8 +27,9 @@ export function HunterCard({ d, showMedals = true }: { d: CardData; showMedals?:
   const r = rankFromPR(d.pr, d.leaderboardPosition);
   const vit = (d.showcase ?? []).slice(0, 3);
   return (
-    <div className="hcard n6 foil-on" style={{ background: RANK_FINISH[r.name] }}>
-      <span className="foil-x" aria-hidden="true" />
+    <div className="hcard n6 foil-on" style={{ background: RANK_FINISH[r.name], ...rankFoil(r.name), "--fxd": "-1.2s" } as CSSProperties}>
+      <span className="fx fx-f" aria-hidden="true"><span className="fx-flow" /></span>
+      <span className="fx fx-s" aria-hidden="true"><span className="fx-shine" /></span>
       <div className="hcard-in n6">
         <div className="row between">
           <span className="lbl" style={{ fontSize: 16 }}>Tarjeta de cazador</span>
