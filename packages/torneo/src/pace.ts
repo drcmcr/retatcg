@@ -58,6 +58,8 @@ export const WINDOW = {
   answerMinutes: 60,
   /** Hora fijada: no antes de esto tras emparejar, para que el aviso alcance a llegar. */
   scheduleLeadMinutes: 60,
+  /** La hora base cuenta si faltan al menos estos minutos al emparejar. */
+  baseLeadMinutes: 30,
   /** "Estoy en la mesa" cuenta para la hora fijada si se tocó desde estos minutos antes. */
   checkinEarlyMinutes: 30,
 } as const;
@@ -271,15 +273,17 @@ export type MatchTime = { at: number; source: "comun" | "base" };
 
 /**
  * Hora de una mesa: el primer bloque que los dos marcaron (desde una hora después de emparejar y que termine
- * antes del cierre); si no hay, la hora base. Si la hora base no cabe en la ronda, la última hora que sí cabe.
+ * antes del cierre); si no hay, la hora base (con al menos media hora de aviso). Si la hora base no cabe en la ronda,
+ * la última hora en punto que sí cabe.
  */
 export function pickMatchTime(i: MatchTimeInput): MatchTime {
   const slot = WINDOW.slotMinutes * 60_000;
   const from = i.pairedAt + WINDOW.scheduleLeadMinutes * 60_000;
   const common = firstCommonSlot(i.a, i.b, from, i.deadline, slot);
   if (common !== null) return { at: common, source: "comun" };
-  let at = nextLocalTime(from, i.playAt, i.offsetMinutes);
-  if (at + slot > i.deadline) at = Math.max(from, i.deadline - slot);
+  // La hora base ya es conocida desde que se inscribieron: basta con media hora de aviso.
+  let at = nextLocalTime(i.pairedAt + WINDOW.baseLeadMinutes * 60_000, i.playAt, i.offsetMinutes);
+  if (at + slot > i.deadline) at = Math.floor((i.deadline - slot) / slot) * slot; // la última hora en punto que cabe
   return { at, source: "base" };
 }
 

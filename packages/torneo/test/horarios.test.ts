@@ -32,9 +32,17 @@ describe("hora de cada mesa", () => {
     expect(pickMatchTime({ ...base, a: [SAT18 + 3 * H], b: [SAT18 + 4 * H] })).toEqual({ at: SAT18 + 2 * H, source: "base" });
     expect(pickMatchTime({ ...base, a: [SAT18 + 3 * H], b: [] })).toEqual({ at: SAT18 + 2 * H, source: "base" });
   });
-  it("si la hora base ya no cabe en la ronda, toma la última hora que sí cabe", () => {
+  it("si la hora base ya no cabe en la ronda, toma la última hora en punto que sí cabe", () => {
     const late = { ...base, pairedAt: SAT18 + 20 * H, a: [], b: [] }; // emparejó tarde: domingo 14:00
     expect(pickMatchTime(late).at).toBe(SAT18 + 23 * H);
+    const odd = { ...base, pairedAt: SAT18 + 20 * H + 4 * MIN, deadline: SAT18 + 24 * H + 4 * MIN, a: [], b: [] };
+    expect(pickMatchTime(odd).at).toBe(SAT18 + 23 * H);
+  });
+  it("la hora base cuenta con media hora de aviso", () => {
+    // Emparejó a las 19:04: las 20:00 todavía cuentan (56 min), no se pasa al día siguiente.
+    expect(pickMatchTime({ ...base, pairedAt: SAT18 + H + 4 * MIN, deadline: SAT18 + 25 * H, a: [], b: [] }).at).toBe(SAT18 + 2 * H);
+    // A las 19:40 ya no: pasa a las 20:00 del día siguiente si cabe; si no, a la última hora que cabe.
+    expect(pickMatchTime({ ...base, pairedAt: SAT18 + H + 40 * MIN, deadline: SAT18 + 25 * H + 40 * MIN, a: [], b: [] }).at).toBe(SAT18 + 24 * H);
   });
   it("un horario común que no termina antes del cierre no cuenta", () => {
     const a = [SAT18 + 23.5 * H];
