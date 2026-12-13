@@ -18,7 +18,7 @@ export type HourDay = { key: string; label: string; slots: { at: number; hour: n
 /** Días del torneo con sus bloques disponibles entre `from` y `to` (cada bloque debe terminar antes de `to`). */
 export function hourDays(from: number, to: number): HourDay[] {
   const out: HourDay[] = [];
-  const fmt = new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Mexico_City" });
+  const fmt = new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", timeZone: "America/Mexico_City" });
   for (let d = localHour(from, 0); d < to; d += DAY) {
     const slots = DAY_HOURS.map((h) => ({ at: localHour(d, h), hour: h })).filter((s) => s.at >= from && s.at + HOUR <= to);
     if (slots.length) out.push({ key: String(d), label: fmt.format(new Date(d + 12 * HOUR)).replace(/\./g, ""), slots });
