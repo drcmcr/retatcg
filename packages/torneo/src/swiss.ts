@@ -74,7 +74,8 @@ export function pairSwissRound(input: SwissRoundInput): SwissRoundResult {
     for (const bye of byeCandidates) {
       const pool = sorted.filter((id) => id !== bye);
       const budget = { left: SEARCH_BUDGET };
-      const pairs = pairPool(pool, played, points, allowRematch, budget, input.availability);
+      const found = pairPool(pool, played, points, allowRematch, budget, input.availability);
+      const pairs = found && input.availability ? improveBySlots(found, played, points, input.availability) : found;
       if (pairs) {
         const pairings: Pairing[] = pairs.map(([a, b], i) => ({ table: i + 1, a, b }));
         if (bye !== null) pairings.push({ table: pairings.length + 1, a: bye, b: null });
@@ -135,4 +136,40 @@ function shareSlot(availability: ReadonlyMap<PlayerId, readonly number[]> | unde
   if (!mine?.length || !theirs?.length) return false;
   const set = new Set(theirs);
   return mine.some((t) => set.has(t));
+}
+
+/**
+ * Mejora por horario después de emparejar: intercambia rivales entre dos mesas si así más mesas comparten horario,
+ * sin revanchas nuevas y sin alejar a nadie en puntos (ni la suma ni la mayor diferencia de las dos mesas empeoran).
+ */
+function improveBySlots(
+  pairs: [PlayerId, PlayerId][],
+  played: Set<string>,
+  points: Map<PlayerId, number>,
+  availability: ReadonlyMap<PlayerId, readonly number[]>,
+): [PlayerId, PlayerId][] {
+  const out = pairs.map((p) => [...p] as [PlayerId, PlayerId]);
+  const gap = (a: PlayerId, b: PlayerId) => Math.abs(points.get(a)! - points.get(b)!);
+  const rem = (a: PlayerId, b: PlayerId) => (played.has(pairKey(a, b)) ? 1 : 0);
+  const share = (a: PlayerId, b: PlayerId) => (shareSlot(availability, a, b) ? 1 : 0);
+  for (let pass = 0, changed = true; changed && pass < 50; pass++) {
+    changed = false;
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        const [a, b] = out[i]!;
+        const [c, d] = out[j]!;
+        const before = { share: share(a, b) + share(c, d), gap: gap(a, b) + gap(c, d), max: Math.max(gap(a, b), gap(c, d)), rem: rem(a, b) + rem(c, d) };
+        for (const [x, y] of [[[a, c], [b, d]], [[a, d], [b, c]]] as [[PlayerId, PlayerId], [PlayerId, PlayerId]][]) {
+          const after = { share: share(...x) + share(...y), gap: gap(...x) + gap(...y), max: Math.max(gap(...x), gap(...y)), rem: rem(...x) + rem(...y) };
+          if (after.share > before.share && after.rem <= before.rem && after.gap <= before.gap && after.max <= before.max) {
+            out[i] = x;
+            out[j] = y;
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+  return out;
 }

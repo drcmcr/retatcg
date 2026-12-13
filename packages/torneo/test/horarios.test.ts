@@ -56,6 +56,16 @@ describe("emparejar con horarios", () => {
     const m = withAv.find((p) => p.a === "p1" || p.b === "p1")!;
     expect([m.a, m.b]).toContain(target);
   });
+  it("junta a quienes comparten horario aunque el primero en elegir no comparta con nadie", () => {
+    const t = SAT18 + 4 * H;
+    // Caso real de staging: p2 no comparte con nadie; p1 y s1 sí. Con cualquier semilla, p1 juega con s1.
+    const players = ["p1", "p2", "p3", "s1"].map((id) => ({ id }));
+    const availability = new Map([["p1", [t, t + H]], ["s1", [t + H]], ["p2", [t + 6 * H]]]);
+    for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h"]) {
+      const { pairings } = pairSwissRound({ players, matches: [], seed, availability });
+      expect(pairings.map((p) => pairKey(p.a, p.b!))).toContain(pairKey("p1", "s1"));
+    }
+  });
   it("nunca cambia la cercanía en puntos ni permite revanchas por el horario", () => {
     const players = ["a", "b", "c", "d"].map((id) => ({ id }));
     const matches: MatchRecord[] = [
