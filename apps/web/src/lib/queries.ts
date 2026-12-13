@@ -17,18 +17,27 @@ export async function whatsNow(userId: string): Promise<{ center: Center; banner
   for (const r of list.filter((x) => x.tournament.status === "running" && x.status === "checked_in")) {
     const { data: m } = await supabase
       .from("matches")
-      .select("id,table_no,status,b,round:rounds!inner(number,ends_at,status)")
+      .select("id,table_no,status,b,scheduled_at,round:rounds!inner(number,ends_at,status)")
       .eq("tournament_id", r.tournament.id)
       .eq("round.number", r.tournament.current_round)
       .or(`a.eq.${r.id},b.eq.${r.id}`)
       .maybeSingle();
-    const match = m as unknown as { id: string; table_no: number; status: string; b: string | null; round: { number: number; ends_at: string | null } } | null;
+    const match = m as unknown as { id: string; table_no: number; status: string; b: string | null; scheduled_at: string | null; round: { number: number; ends_at: string | null } } | null;
     if (!match) continue;
     if (match.b === null) {
       return { center: { label: "Bye", href: `/mesa/${match.id}`, icon: "clock" }, banner: { text: `Ronda ${match.round.number} · Bye`, href: `/mesa/${match.id}` } };
     }
     if (match.status === "confirmed") {
       return { center: { label: `Ronda ${match.round.number + 1}`, href: `/mesa/${match.id}`, icon: "clock", idle: true }, banner: { text: `Esperando ronda ${match.round.number + 1}`, href: `/mesa/${match.id}` } };
+    }
+    // Mesa con hora fijada: el aviso de Inicio dice la hora y cuenta hacia ella.
+    if (match.scheduled_at && ["pending", "scheduled"].includes(match.status)) {
+      const hora = new Intl.DateTimeFormat("es-MX", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Mexico_City" }).format(new Date(match.scheduled_at)).replace(/\./g, "");
+      const soon = new Date(match.scheduled_at).getTime() - Date.now() < 30 * 60_000;
+      return {
+        center: { label: soon ? `Mesa ${match.table_no}` : "Mi partida", href: `/mesa/${match.id}`, icon: soon ? "play" : "cal", pulse: soon },
+        banner: { text: `Tu partida: ${hora} · Mesa ${match.table_no}`, href: `/mesa/${match.id}`, ends: new Date(match.scheduled_at).getTime() - Date.now() < 86_400_000 ? match.scheduled_at : null },
+      };
     }
     const coordinate = r.tournament.pace.kind === "ventana" && ["pending", "scheduled"].includes(match.status);
     return {

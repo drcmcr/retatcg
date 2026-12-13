@@ -55,11 +55,25 @@ export interface NoShowSituation {
   matchOpen: boolean;
   /** Tiempo que la ronda estuvo en pausa (ms): no cuenta para llegar a la mesa. */
   pausedMs?: number;
+  /**
+   * Por ventana con hora fijada: el tiempo corre desde esa hora, no desde el inicio de la ronda,
+   * y la llegada de cada uno cuenta solo si fue desde 30 minutos antes (ver checkedInOnTime).
+   */
+  scheduledAt?: number | null;
+  meCheckinAt?: number | null;
+  rivalCheckinAt?: number | null;
 }
 
 /** ¿Puede quien sí llegó reclamar la victoria por ausencia? Solo si llegó, el rival no, y ya pasó el tiempo. */
 export function canClaimNoShow(s: NoShowSituation): boolean {
-  if (s.noShowMinutes === null || !s.matchOpen || !s.meCheckedIn || s.rivalCheckedIn) return false;
+  if (s.noShowMinutes === null || !s.matchOpen) return false;
+  if (s.scheduledAt != null) {
+    const early = s.scheduledAt - 30 * 60_000;
+    const meIn = s.meCheckinAt != null && s.meCheckinAt >= early;
+    const rivalIn = s.rivalCheckinAt != null && s.rivalCheckinAt >= early;
+    return meIn && !rivalIn && s.now >= s.scheduledAt + s.noShowMinutes * 60_000;
+  }
+  if (!s.meCheckedIn || s.rivalCheckedIn) return false;
   return s.now >= s.roundStartedAt + (s.pausedMs ?? 0) + s.noShowMinutes * 60_000;
 }
 

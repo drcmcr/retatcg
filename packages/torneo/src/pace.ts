@@ -17,6 +17,11 @@ export type Pace =
        * del día siguiente; nada se adelanta aunque todas las mesas terminen antes.
        */
       fixed?: boolean;
+      /**
+       * Hora base de cada ronda, "HH:MM" en hora del centro de México. Con ella, cada mesa sale con hora:
+       * la primera que los dos marcaron en su disponibilidad o, si no coinciden, esta.
+       */
+      playAt?: string;
     };
 
 export interface Session {
@@ -51,6 +56,10 @@ export const WINDOW = {
   fixedMinHours: 12,
   /** Mesa sin resultado al cierre con los dos activos: tiempo para que cada jugador diga qué pasó. */
   answerMinutes: 60,
+  /** Hora fijada: no antes de esto tras emparejar, para que el aviso alcance a llegar. */
+  scheduleLeadMinutes: 60,
+  /** "Estoy en la mesa" cuenta para la hora fijada si se tocó desde estos minutos antes. */
+  checkinEarlyMinutes: 30,
 } as const;
 
 const HOUR = 3_600_000;
@@ -221,4 +230,62 @@ export function resolveUnplayed(t: { stage: "swiss" | "top"; a: UnplayedAnswer |
   }
   if (ca === cb) return ca === "none" ? { outcome: fallback, review: false, how: "acuerdo" } : { outcome: ca, review: false, how: "acuerdo" };
   return { outcome: fallback, review: true, how: "contradiccion" };
+}
+
+// ───────── Hora fijada por mesa ─────────
+
+/** Desfase de la hora del centro de México (sin horario de verano desde 2022). */
+export const MX_OFFSET_MINUTES = -360;
+
+/** Valida "HH:MM" (00:00 a 23:59). */
+export function parsePlayAt(hhmm: string): { h: number; m: number } | null {
+  const x = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm.trim());
+  return x ? { h: Number(x[1]), m: Number(x[2]) } : null;
+}
+
+/** La primera vez que el reloj de México marca `hhmm` a partir de `after` (inclusive). */
+export function nextLocalTime(after: number, hhmm: string, offsetMinutes: number = MX_OFFSET_MINUTES): number {
+  const t = parsePlayAt(hhmm);
+  if (!t) throw new Error(`Hora no válida: ${hhmm}. Usa HH:MM.`);
+  const local = after + offsetMinutes * 60_000;
+  const day = Math.floor(local / 86_400_000) * 86_400_000;
+  let at = day + (t.h * 60 + t.m) * 60_000 - offsetMinutes * 60_000;
+  if (at < after) at += 86_400_000;
+  return at;
+}
+
+export interface MatchTimeInput {
+  /** Disponibilidad de cada jugador (inicio de bloque, ms). */
+  a: readonly number[];
+  b: readonly number[];
+  /** Cuándo salió la mesa (ms). */
+  pairedAt: number;
+  /** Cierre de la ronda (ms). */
+  deadline: number;
+  /** Hora base del torneo, "HH:MM". */
+  playAt: string;
+  offsetMinutes?: number;
+}
+
+export type MatchTime = { at: number; source: "comun" | "base" };
+
+/**
+ * Hora de una mesa: el primer bloque que los dos marcaron (desde una hora después de emparejar y que termine
+ * antes del cierre); si no hay, la hora base. Si la hora base no cabe en la ronda, la última hora que sí cabe.
+ */
+export function pickMatchTime(i: MatchTimeInput): MatchTime {
+  const slot = WINDOW.slotMinutes * 60_000;
+  const from = i.pairedAt + WINDOW.scheduleLeadMinutes * 60_000;
+  const common = firstCommonSlot(i.a, i.b, from, i.deadline, slot);
+  if (common !== null) return { at: common, source: "comun" };
+  let at = nextLocalTime(from, i.playAt, i.offsetMinutes);
+  if (at + slot > i.deadline) at = Math.max(from, i.deadline - slot);
+  return { at, source: "base" };
+}
+
+/** ¿El "Estoy en la mesa" cuenta para la hora fijada? Desde 30 min antes y hasta la tolerancia después. */
+export function checkedInOnTime(checkinAt: number | null, scheduledAt: number | null): boolean {
+  if (checkinAt === null) return false;
+  if (scheduledAt === null) return true;
+  return checkinAt >= scheduledAt - WINDOW.checkinEarlyMinutes * 60_000 && checkinAt <= scheduledAt + WINDOW.tableTolerance * 60_000;
 }

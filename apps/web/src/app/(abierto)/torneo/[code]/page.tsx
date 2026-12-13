@@ -21,6 +21,9 @@ import { loadRegs, loadRounds, loadTournamentByCode, regName, standings } from "
 import { supabaseServer } from "@/lib/supabase/server";
 import { EnrollActions } from "./EnrollActions";
 import { PushNudge } from "@/components/Push";
+import { MyHours } from "@/components/MyHours";
+import { hourDays } from "@/lib/hours";
+import { eliminationRounds, parsePlayAt } from "@reta/torneo";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
   const t = await loadTournamentByCode((await params).code);
@@ -65,6 +68,19 @@ export default async function Torneo({ params, searchParams }: { params: Promise
       myDeck = { round: d.round, archetype: d.archetype, status: d.status, img: u?.signedUrl ?? null };
     }
   }
+  // Horarios: torneos por ventana con hora base; el inscrito marca cuándo puede jugar.
+  const playAt = t.pace.kind === "ventana" && t.pace.playAt && parsePlayAt(t.pace.playAt) ? t.pace.playAt : null;
+  let hours: { days: ReturnType<typeof hourDays>; initial: number[] } | null = null;
+  if (playAt && mine && ["registered", "checked_in", "waitlist", "pending"].includes(mine.status) && ["registration", "running"].includes(t.status)) {
+    const total = (t.format === "single_elim" ? 0 : t.swiss_rounds) + (t.format === "swiss_topcut" && t.top_cut >= 2 ? eliminationRounds(t.top_cut) : 0) || 1;
+    const start = new Date(t.starts_at).getTime();
+    const end = start + total * (t.pace.windowHours ?? 24) * 3_600_000;
+    const { data: av } = await supabase.from("tournament_availability").select("slots").eq("tournament_id", t.id).maybeSingle();
+    hours = {
+      days: hourDays(Math.max(start, Math.ceil(Date.now() / 3_600_000) * 3_600_000), end),
+      initial: ((av?.slots ?? []) as string[]).map((x) => new Date(x).getTime()),
+    };
+  }
   // Torneo terminado: la tabla muestra primero el resultado final (incluye el top cut).
   const { data: finals } = t.status === "finished" && tab === "tabla"
     ? await supabase.from("results").select("registration_id,placement,wins,losses,draws").eq("tournament_id", t.id).order("placement")
@@ -100,6 +116,8 @@ export default async function Torneo({ params, searchParams }: { params: Promise
           <Icon name="megaphone" size={18} /><span>{t.announcement}</span>
         </div>
       )}
+
+      {hours && playAt && <MyHours tournamentId={t.id} days={hours.days} initial={hours.initial} playAt={playAt} running={t.status === "running"} />}
 
       {/* Cambiar de pestaña: el encabezado se queda; el contenido nuevo entra en cascada (clave por pestaña). */}
       <div key={tab} className="col cascade" style={{ gap: 14 }}>

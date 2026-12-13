@@ -228,6 +228,71 @@ describe("torneo por ventana", () => {
   });
 });
 
+describe("horarios por mesa", () => {
+  it("cada mesa sale con hora (común o base), con invitación de calendario y ausencia desde esa hora", async () => {
+    const org = (await sql`select id from public.profiles where username = 'bets'`)[0]!.id;
+    const starts = Date.now() + 60 * 60_000;
+    const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({
+      name: "Copa Horarios", category: "casual", format: "swiss", swiss_rounds: 1, noshow_minutes: 15,
+      pace: { kind: "ventana", windowHours: 24, fixed: true, playAt: "20:00" }, starts_at: new Date(starts).toISOString(),
+    })}) as id`))[0]!.id as string;
+    await as(org, (tx) => tx`select public.publish_tournament(${id})`);
+    const us: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const u = await newUser(`hora${i}`);
+      us.push(u);
+      await as(u, (tx) => tx`select public.register(${id})`);
+    }
+    // Hora base inválida: no se guarda.
+    await expect(sql`update public.tournaments set pace = pace || '{"playAt":"8pm"}' where id = ${id}`).rejects.toThrow(/play_at/);
+    // hora0 y hora1 comparten un bloque 3 h después del inicio; hora2 marcó otro; hora3 nada.
+    const common = new Date(Math.ceil((starts + 3 * 3_600_000) / 3_600_000) * 3_600_000);
+    await as(us[0]!, (tx) => tx`select public.set_tournament_availability(${id}, ${[common.toISOString()]}::timestamptz[])`);
+    await as(us[1]!, (tx) => tx`select public.set_tournament_availability(${id}, ${[common.toISOString(), new Date(common.getTime() + 3_600_000).toISOString()]}::timestamptz[])`);
+    await as(us[2]!, (tx) => tx`select public.set_tournament_availability(${id}, ${[new Date(common.getTime() + 5 * 3_600_000).toISOString()]}::timestamptz[])`);
+    // Solo veo mi disponibilidad, y sin inscripción no se puede marcar.
+    expect((await as(us[0]!, (tx) => tx`select user_id from public.tournament_availability`)).map((r) => r.user_id)).toEqual([us[0]]);
+    const outsider = await newUser("hora_fuera");
+    await expect(as(outsider, (tx) => tx`select public.set_tournament_availability(${id}, ${[common.toISOString()]}::timestamptz[])`)).rejects.toThrow(/inscríbete/);
+
+    await sql`update public.tournaments set starts_at = now() where id = ${id}`;
+    const rep = await tick(sql);
+    expect(rep.started).toBe(1);
+    const ms = await sql`select m.*, ra.user_id ua, rb.user_id ub from public.matches m
+      join public.registrations ra on ra.id = m.a join public.registrations rb on rb.id = m.b where m.tournament_id = ${id} order by table_no`;
+    expect(ms.length).toBe(2);
+    // El suizo juntó a quienes comparten horario y esa mesa quedó a esa hora; la otra a la hora base.
+    const together = ms.find((m) => [m.ua, m.ub].includes(us[0]) )!;
+    expect([together.ua, together.ub].sort()).toEqual([us[0], us[1]].sort());
+    expect(new Date(together.scheduled_at).getTime()).toBe(common.getTime());
+    const other = ms.find((m) => m.id !== together.id)!;
+    const local = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(other.scheduled_at));
+    expect(local).toBe("20:00");
+    expect(ms.every((m) => m.status === "scheduled")).toBe(true);
+    // Invitación de calendario a los 4 y evento en el registro de la mesa.
+    const inv = await sql`select ref from public.email_outbox where kind = 'partida' and ref like ${together.id + ":%"}`;
+    expect(inv.map((r) => r.ref)).toEqual([`${together.id}:0`, `${together.id}:0`]);
+    expect((await sql`select data->>'origen' o from public.match_events where match_id = ${together.id} and kind = 'hora_fijada'`)[0]!.o).toBe("comun");
+
+    // Cambio de hora acordado: misma invitación con secuencia 1.
+    const later = new Date(new Date(together.scheduled_at).getTime() + 3_600_000).toISOString();
+    await as(together.ua, (tx) => tx`select public.propose_time(${together.id}, ${later}::timestamptz)`);
+    await as(together.ub, (tx) => tx`select public.accept_time(${together.id})`);
+    expect((await sql`select cal_seq from public.matches where id = ${together.id}`)[0]!.cal_seq).toBe(1);
+    expect((await sql`select count(*)::int n from public.email_outbox where kind = 'partida' and ref = ${together.id + ":1"}`)[0]!.n).toBe(2);
+
+    // Ausencia desde la hora fijada: una llegada de horas antes no cuenta.
+    await sql`update public.matches set scheduled_at = now() - interval '20 minutes', a_checkin_at = now() - interval '3 hours', b_checkin_at = null where id = ${other.id}`;
+    await expect(as(other.ua, (tx) => tx`select public.claim_no_show(${other.id})`)).rejects.toThrow(/30 minutos antes/);
+    await as(other.ua, (tx) => tx`select public.table_checkin(${other.id})`);
+    await sql`update public.matches set scheduled_at = now() - interval '10 minutes' where id = ${other.id}`;
+    await expect(as(other.ua, (tx) => tx`select public.claim_no_show(${other.id})`)).rejects.toThrow(/Todavía no/);
+    await sql`update public.matches set scheduled_at = now() - interval '16 minutes', a_checkin_at = now() - interval '20 minutes' where id = ${other.id}`;
+    await as(other.ua, (tx) => tx`select public.claim_no_show(${other.id})`);
+    expect((await sql`select confirmed_how from public.matches where id = ${other.id}`)[0]!.confirmed_how).toBe("ausencia");
+  });
+});
+
 describe("asistencia", () => {
   async function liveTournament(org: string, name: string, capacity: number) {
     const id = (await as(org, (tx) => tx`select public.create_tournament(${sql.json({

@@ -173,7 +173,7 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
   const typed = Math.max(0, ...f.sessions.flatMap((s) => s.rounds.split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0)));
 
   function payload(): Record<string, unknown> {
-    const pace = f.pace === "ventana" ? { kind: "ventana", windowHours: f.windowHours, ...(f.fixedTime ? { fixed: true } : {}) }
+    const pace = f.pace === "ventana" ? { kind: "ventana", windowHours: f.windowHours, ...(f.fixedTime ? { fixed: true } : {}), ...(f.playAt ? { playAt: f.playAt } : {}) }
       : f.pace === "jornadas" ? { kind: "jornadas", sessions: sessionsOf(f).map((s) => ({ startsAt: new Date(s.startsAt).toISOString(), rounds: s.rounds })) }
       : { kind: "en_vivo" };
     const startsAt = f.pace === "jornadas" && f.sessions[0] ? new Date(f.sessions[0].startsAt) : new Date(f.starts_at);
@@ -348,6 +348,14 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
             <Choice label="Plazo por ronda" value={f.windowHours} onChange={(v) => set("windowHours", v)} options={[{ v: 24, l: "24 horas" }, { v: 48, l: "48 horas" }]} />
             <Toggle checked={f.fixedTime ?? false} onChange={(v) => set("fixedTime", v)} label="Ronda diaria a hora fija"
               desc="Cada ronda sale a la hora de inicio y cierra a esa hora del día siguiente. Nada se adelanta aunque todos terminen antes." />
+            <Toggle checked={!!f.playAt} onChange={(v) => set("playAt", v ? "20:00" : "")} label="Cada mesa sale con hora"
+              desc="Los jugadores marcan sus horarios; el emparejamiento prefiere rivales con horario en común y la partida queda a la primera hora de los dos o, si no coinciden, a la hora base. Llega como invitación a su calendario." />
+            {!!f.playAt && (
+              <div className="fld" style={{ maxWidth: 200 }}>
+                <label htmlFor="playAt">Hora base (centro de México)</label>
+                <input id="playAt" className="inp mono" type="time" step={3600} value={f.playAt} onChange={(e) => set("playAt", e.target.value.slice(0, 5))} />
+              </div>
+            )}
           </>
         )}
         {f.pace === "jornadas" && (
@@ -429,8 +437,8 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
             options={withValue([{ v: "", l: "Recomendado" }, { v: "30", l: "30 min" }, { v: "40", l: "40 min" }, { v: "60", l: "60 min" }], f.round_minutes, (v) => `${v} min`)} cols={2} />
         </Card>
       )}
-      {live && (
-        <Card title="Llegada a la mesa" desc="Después de este tiempo, quien sí llegó puede reclamar la victoria por ausencia. Antes se le avisa al que falta.">
+      {(live || !!f.playAt) && (
+        <Card title="Llegada a la mesa" desc={live ? "Después de este tiempo, quien sí llegó puede reclamar la victoria por ausencia. Antes se le avisa al que falta." : "Minutos después de la hora de la partida: quien sí llegó puede reclamar la victoria por ausencia."}>
           <Choice<number | "juez"> label="Llegada a la mesa" value={f.noshow_minutes ?? "juez"} onChange={(v) => set("noshow_minutes", v === "juez" ? null : v)}
             options={withValue<number | "juez">([{ v: 5, l: "5 min" }, { v: 10, l: "10 min" }, { v: 15, l: "15 min" }, { v: "juez", l: "Juez" }], f.noshow_minutes ?? "juez", (v) => `${v} min`)} />
           {f.noshow_minutes === null && <span className="hint"><Icon name="info" size={15} />Sin límite: las ausencias siempre las decide el juez.</span>}
@@ -572,7 +580,7 @@ export function TournamentForm({ initial, id, locked, decksLocked = locked, supe
       <TournamentGuide guide={tournamentGuide({
         format: f.format, swiss_rounds: f.swiss_rounds, top_cut: f.format === "swiss_topcut" ? f.top_cut : 0, swiss_best_of: f.swiss_best_of, top_best_of: f.top_best_of,
         deck_policy: f.deck_policy, restrictions: f.restrictions as Record<string, unknown>,
-        pace: { kind: f.pace, windowHours: f.windowHours, fixed: f.fixedTime },
+        pace: { kind: f.pace, windowHours: f.windowHours, fixed: f.fixedTime, ...(f.pace === "ventana" && f.playAt ? { playAt: f.playAt } : {}) },
         starts_at: f.pace === "jornadas" && f.sessions[0]?.startsAt ? new Date(f.sessions[0].startsAt).toISOString() : f.starts_at ? new Date(f.starts_at).toISOString() : null,
         round_minutes: f.round_minutes ? Number(f.round_minutes) : null, noshow_minutes: f.noshow_minutes, confirm_minutes: f.confirm_minutes ? Number(f.confirm_minutes) : null,
         checkin_minutes: f.checkin_minutes, auto_advance: f.auto_advance, auto_rounds: f.auto_rounds, group_count: f.group_count, group_advance: f.group_advance,

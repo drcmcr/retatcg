@@ -8,6 +8,12 @@ export interface SwissRoundInput {
   matches: readonly MatchRecord[];
   /** Semilla de esta ronda (se guarda con la ronda para poder reproducirla). */
   seed: string;
+  /**
+   * Horarios en que cada jugador puede jugar esta ronda (inicio de cada bloque, ms).
+   * Solo desempata: entre rivales igual de cercanos en puntos, prefiere a quien comparte horario.
+   * Nunca cambia el orden por puntos ni permite revanchas.
+   */
+  availability?: ReadonlyMap<PlayerId, readonly number[]>;
 }
 
 export interface SwissRoundResult {
@@ -25,6 +31,7 @@ const SEARCH_BUDGET = 200_000;
  * 2. Con número impar, el bye va al jugador de menor puntaje que no haya tenido bye.
  * 3. Empareja de arriba hacia abajo con el rival más cercano en puntos; si un grupo queda impar, el sobrante baja al siguiente.
  * 4. Nunca repite enfrentamientos salvo que sea matemáticamente imposible; en ese caso minimiza las revanchas.
+ * 5. Con disponibilidad: entre rivales a la misma distancia en puntos, primero los que comparten algún horario.
  */
 export function pairSwissRound(input: SwissRoundInput): SwissRoundResult {
   const active = input.players.filter((p) => !p.dropped).map((p) => p.id);
@@ -67,7 +74,7 @@ export function pairSwissRound(input: SwissRoundInput): SwissRoundResult {
     for (const bye of byeCandidates) {
       const pool = sorted.filter((id) => id !== bye);
       const budget = { left: SEARCH_BUDGET };
-      const pairs = pairPool(pool, played, points, allowRematch, budget);
+      const pairs = pairPool(pool, played, points, allowRematch, budget, input.availability);
       if (pairs) {
         const pairings: Pairing[] = pairs.map(([a, b], i) => ({ table: i + 1, a, b }));
         if (bye !== null) pairings.push({ table: pairings.length + 1, a: bye, b: null });
@@ -89,6 +96,7 @@ function pairPool(
   points: Map<PlayerId, number>,
   allowRematch: boolean,
   budget: { left: number },
+  availability?: ReadonlyMap<PlayerId, readonly number[]>,
 ): [PlayerId, PlayerId][] | null {
   const used = new Set<PlayerId>();
   const out: [PlayerId, PlayerId][] = [];
@@ -101,9 +109,9 @@ function pairPool(
     const pp = points.get(p)!;
     const candidates = pool
       .filter((id) => !used.has(id))
-      .map((id, idx) => ({ id, idx, gap: Math.abs(points.get(id)! - pp), rematch: played.has(pairKey(p, id)) }))
+      .map((id, idx) => ({ id, idx, gap: Math.abs(points.get(id)! - pp), rematch: played.has(pairKey(p, id)), apart: !shareSlot(availability, p, id) }))
       .filter((c) => allowRematch || !c.rematch)
-      .sort((x, y) => Number(x.rematch) - Number(y.rematch) || x.gap - y.gap || x.idx - y.idx);
+      .sort((x, y) => Number(x.rematch) - Number(y.rematch) || x.gap - y.gap || Number(x.apart) - Number(y.apart) || x.idx - y.idx);
     for (const c of candidates) {
       used.add(c.id);
       out.push([p, c.id]);
@@ -117,4 +125,14 @@ function pairPool(
   };
 
   return step() ? out : null;
+}
+
+/** ¿Comparten al menos un bloque de horario? Sin datos de disponibilidad, no cambia nada. */
+function shareSlot(availability: ReadonlyMap<PlayerId, readonly number[]> | undefined, a: PlayerId, b: PlayerId): boolean {
+  if (!availability) return true;
+  const mine = availability.get(a);
+  const theirs = availability.get(b);
+  if (!mine?.length || !theirs?.length) return false;
+  const set = new Set(theirs);
+  return mine.some((t) => set.has(t));
 }

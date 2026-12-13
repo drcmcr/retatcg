@@ -630,6 +630,51 @@ Reta es una app independiente, sin afiliación con The Pokémon Company ni Ninte
   return { subject, preheader, html, text };
 }
 
+// ───────── Tu partida: hora fijada con invitación de calendario ─────────
+
+export function matchTimeMail(input: {
+  username: string; siteUrl: string; matchId: string; tournament: string; rival: string; table: number;
+  round: number; stage: string; startsAt: string; updated: boolean; source: string | null; noShowMinutes: number | null;
+}): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const w = lowerDay(input.startsAt);
+  const url = `${site}/mesa/${encodeURIComponent(input.matchId)}`;
+  const ronda = input.stage === "top" ? "Top cut" : `Ronda ${input.round}`;
+  const subject = input.updated ? `Cambió la hora: ${w.day}, ${w.time} vs ${input.rival}` : `Tu partida: ${w.day}, ${w.time} vs ${input.rival}`;
+  const preheader = `${input.tournament} · ${ronda}, mesa ${input.table}. Ya va en tu calendario con aviso 30 y 10 minutos antes.`;
+  const why = input.updated ? "Tu rival y tú acordaron esta hora nueva; el evento de tu calendario se actualiza solo."
+    : input.source === "comun" ? "Es una hora que los dos marcaron en su disponibilidad."
+    : "Es la hora base del torneo: no coincidieron en otra hora que marcaran los dos.";
+  const inner =
+    card(label(`${ronda} · Mesa ${input.table}`, C.cyan) +
+      `<p style="margin:0 0 6px 0;font-family:${FONT};font-size:16px;line-height:1.3;color:${C.ink3};">${esc(input.username)}, juegas contra <b style="color:${C.white};">${esc(input.rival)}</b></p>` +
+      `<p style="margin:0 0 2px 0;font-family:${FONT};font-size:34px;line-height:1.1;font-weight:800;color:${C.white};">${esc(w.day.charAt(0).toUpperCase() + w.day.slice(1))}</p>` +
+      `<p style="margin:0 0 12px 0;font-family:${MONO};font-size:44px;line-height:1.1;font-weight:700;color:${C.lime};">${esc(w.time)}</p>` +
+      p(`Hora del centro de México. ${why}`, C.ink3, 15) +
+      button(url, "Ir a mi mesa") + `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`) +
+    card(label("A la hora") + steps([
+      `Entra a tu mesa y toca ${b("Estoy en la mesa")}. Cuenta desde 30 minutos antes.`,
+      `Usa la ${b("contraseña de la partida")} que aparece ahí para buscar a tu rival en Pocket.`,
+      input.noShowMinutes ? `Si tu rival no llega en ${input.noShowMinutes} minutos, puedes reclamar la victoria desde la mesa.` : `Si tu rival no llega, toca ${b("Juez")} en la mesa.`,
+      `¿No puedes a esa hora? Propón otra desde la mesa; si tu rival la acepta, te llega el cambio.`,
+    ]), C.inner);
+  const html = shell(site, subject, preheader, inner, FOOT_TOURNAMENT());
+  const text = `${input.username}, juegas contra ${input.rival}
+${input.tournament} · ${ronda}, mesa ${input.table}
+
+${w.day}, ${w.time} (hora del centro de México)
+${why}
+
+A la hora: entra a tu mesa y toca "Estoy en la mesa" (cuenta desde 30 minutos antes); ahí está la contraseña de la partida.
+${input.noShowMinutes ? `Si tu rival no llega en ${input.noShowMinutes} minutos, puedes reclamar la victoria desde la mesa.` : "Si tu rival no llega, toca Juez en la mesa."}
+¿No puedes a esa hora? Propón otra desde la mesa.
+${url}
+
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}
+
 export function copaInviteMail(input: { username: string; siteUrl: string; unsubscribeUrl: string; tournament: MailTournament; players: number; capacity: number; prizes: string[] }): Mail {
   const site = input.siteUrl.replace(/\/$/, "");
   const t = input.tournament;

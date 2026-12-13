@@ -138,3 +138,27 @@ describe("correos de la Copa por empezar", () => {
     for (const s of ["Quedan 24 lugares", "Medalla especial Copa Pioneros", "1.º: ★★ + ★", "Reclutador", `${SITE}/invitar`, "Inscribirme", unsub]) expect(m.html).toContain(s);
   });
 });
+
+describe("tu partida", () => {
+  it("hora grande en México, rival, enlace a la mesa y por qué esa hora", async () => {
+    const { matchTimeMail } = await import("../functions/mail/template");
+    const m = matchTimeMail({ username: "Kairo", siteUrl: SITE, matchId: "abc", tournament: "Copa Pioneros", rival: "skaire", table: 2, round: 1, stage: "swiss",
+      startsAt: "2026-12-20T02:00:00Z", updated: false, source: "comun", noShowMinutes: 15 });
+    expect(m.subject).toBe("Tu partida: sábado, 19 de diciembre, 20:00 vs skaire");
+    expect(m.html).toContain(">20:00<");
+    expect(m.html).toContain("los dos marcaron");
+    expect(m.html).toContain(`${SITE}/mesa/abc`);
+    expect(m.text).toContain("15 minutos");
+    const u = matchTimeMail({ username: "Kairo", siteUrl: SITE, matchId: "abc", tournament: "Copa", rival: "x", table: 1, round: 2, stage: "swiss",
+      startsAt: "2026-12-20T02:00:00Z", updated: true, source: "base", noShowMinutes: null });
+    expect(u.subject.startsWith("Cambió la hora")).toBe(true);
+    expect(u.text).toContain("toca Juez");
+  });
+  it("el calendario generado para la función de correo es el mismo del motor", async () => {
+    const gen = await import("../functions/mail/ics.js");
+    const src = await import("../../packages/torneo/src/ics");
+    const ev = src.matchEvent({ id: "z", sequence: 1, start: Date.UTC(2026, 11, 20, 2), bestOf: 3, tournament: "T", table: 1, round: 1, stage: "top", rival: "r", siteUrl: SITE });
+    const inv = { method: "REQUEST" as const, organizer: { name: "Reta", email: "a@b.c" }, attendee: "x@y.z", stamp: 0 };
+    expect(gen.buildCalendar(ev, inv)).toBe(src.buildCalendar(ev, inv));
+  });
+});

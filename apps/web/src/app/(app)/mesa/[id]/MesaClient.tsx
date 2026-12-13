@@ -33,7 +33,40 @@ type Props = {
   banned: string[];
   /** Mesa sin resultado al cierre (ventana): hasta cuándo responder y qué dijo cada quien. */
   answers: { dueAt: string; mine: string | null; rivalAnswered: boolean } | null;
+  /** Hora fijada: enlaces para agregarla al calendario y de dónde salió (horario común o base). */
+  calendar?: { google: string; ics: string; source: string | null } | null;
 };
+
+/** La hora de la partida en grande, con cuenta regresiva y botones de calendario. */
+function MatchTime({ at, rival, calendar, compact }: { at: string; rival: string; calendar: Props["calendar"]; compact?: boolean }) {
+  const [clock, setClock] = useState(() => now());
+  useEffect(() => { const i = setInterval(() => setClock(now()), 30_000); return () => clearInterval(i); }, []);
+  const ms = new Date(at).getTime() - clock;
+  const tz = "America/Mexico_City";
+  const day = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: tz }).format(new Date(at));
+  const time = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz }).format(new Date(at));
+  const left = ms <= 0 ? "Ya es la hora" : ms < 3_600_000 ? `Empieza en ${Math.ceil(ms / 60_000)} min` : ms < 86_400_000 ? `Empieza en ${Math.floor(ms / 3_600_000)} h ${Math.floor((ms % 3_600_000) / 60_000)} min` : `Empieza en ${Math.round(ms / 86_400_000)} ${Math.round(ms / 86_400_000) === 1 ? "día" : "días"}`;
+  if (compact) {
+    return <span className="hint" role="status"><Icon name="cal" size={15} />Tu partida: {day}, {time}. {left}.</span>;
+  }
+  return (
+    <div className="chk n6" style={{ padding: 12 }}>
+      <div className="panel n4 col" style={{ gap: 4 }}>
+        <span className="lbl" style={{ fontSize: 16 }}>Tu partida contra {rival}</span>
+        <b style={{ fontSize: 20, color: "var(--ink)" }}>{day.charAt(0).toUpperCase() + day.slice(1)}</b>
+        <span className="mono lime" style={{ fontSize: 56, fontWeight: 700, lineHeight: 1 }}>{time}</span>
+        <span className="sm">Hora del centro de México · <b style={{ color: "var(--ink)" }}>{left}</b></span>
+        {calendar?.source && <span className="xs">{calendar.source === "comun" ? "Los dos marcaron esta hora." : "Es la hora base del torneo: no coincidieron en otra."}</span>}
+        {calendar && (
+          <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+            <a className="btn s sm" href={calendar.google} target="_blank" rel="noopener noreferrer"><Icon name="cal" size={18} />Google Calendar</a>
+            <a className="btn s sm" href={calendar.ics} download="partida.ics"><Icon name="cal" size={18} />iPhone u Outlook</a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const ANSWER: Record<string, string> = { gane: "Gané", perdi: "Perdí", no_jugamos: "No jugamos" };
 
@@ -145,7 +178,8 @@ export function MesaClient(p: Props) {
               <Icon name={rivalCheckin ? "check" : "clock"} size={16} weight={2.5} />{rivalCheckin ? `${p.rival.name} en mesa` : "Rival: pendiente"}
             </div>
           </div>
-          {!p.readOnly && p.noShowAt && p.roundActive && myCheckin && !rivalCheckin && ["pending", "playing"].includes(m.status) && (
+          {m.scheduledAt && ["pending", "scheduled"].includes(m.status) && <MatchTime at={m.scheduledAt} rival={p.rival.name} calendar={p.calendar} compact />}
+          {!p.readOnly && p.noShowAt && p.roundActive && myCheckin && !rivalCheckin && ["pending", "scheduled", "playing"].includes(m.status) && (
             <NoShowClaim at={p.noShowAt} rival={p.rival.name} matchId={m.id} />
           )}
           {!p.readOnly && !myCheckin && ["pending", "scheduled", "playing"].includes(m.status) && (
@@ -334,7 +368,7 @@ function Coordinate(p: Props) {
   }, [deadline]);
   const [mine, setMine] = useState<Set<string>>(() => new Set(p.availability.mine.map((s) => new Date(s).toISOString())));
   const theirs = new Set(p.availability.theirs.map((s) => new Date(s).toISOString()));
-  const common = slots.find((s) => mine.has(s.toISOString()) && theirs.has(s.toISOString()));
+  const common = slots.find((s) => mine.has(s.toISOString()) && theirs.has(s.toISOString()) && s.toISOString() !== (m.scheduledAt && new Date(m.scheduledAt).toISOString()));
   const byDay = new Map<string, Date[]>();
   for (const s of slots) {
     const k = s.toDateString();
@@ -342,23 +376,8 @@ function Coordinate(p: Props) {
   }
   const proposalMine = m.proposedAt && m.proposedBy === m.myReg;
   const proposalTheirs = m.proposedAt && m.proposedBy !== m.myReg;
-  return (
-    <div className="col" style={{ gap: 12 }}>
-      {m.scheduledAt ? (
-        <div className="box n4 row edge-c"><Icon name="cal" /><span className="grow"><b>Agendada {fmtDateTime(m.scheduledAt)}</b><br /><span className="xs">Llega a tiempo: hay 10 min de tolerancia.</span></span></div>
-      ) : proposalTheirs ? (
-        <div className="box n4 col edge-l" style={{ gap: 8 }}>
-          <b>{p.rival.name} propone {fmtDateTime(m.proposedAt!)}</b>
-          {!p.readOnly && <button className="btn p" disabled={pending} onClick={() => run(() => acceptTime(m.id), { ok: "¡Agendada!" })}>Aceptar</button>}
-        </div>
-      ) : proposalMine ? (
-        <div className="box n4"><Status tone="warn" icon="clock">Propusiste {fmtDateTime(m.proposedAt!)}. Esperando respuesta.</Status></div>
-      ) : common ? (
-        <div className="box n4 row edge-l" style={{ justifyContent: "space-between" }}>
-          <span><b>{fmtDateTime(common)}</b><br /><span className="xs">Primer bloque en común</span></span>
-          {!p.readOnly && <button className="btn p sm" disabled={pending} onClick={() => run(() => proposeTime(m.id, common.toISOString()), { ok: "Propuesta enviada." })}>Proponer</button>}
-        </div>
-      ) : null}
+  const picker = (
+    <>
       <div className="row between">
         <span className="lbl">Tu disponibilidad</span>
         <span className="xs row" style={{ gap: 10 }}><span className="row" style={{ gap: 4 }}><i style={{ width: 12, height: 12, background: "var(--lime)", display: "inline-block" }} />Tú</span><span className="row" style={{ gap: 4 }}><i style={{ width: 12, height: 12, boxShadow: "inset 0 0 0 2px var(--cyan)", display: "inline-block" }} />{p.rival.name}</span></span>
@@ -384,13 +403,44 @@ function Coordinate(p: Props) {
       {!p.readOnly && (
         <>
           <button className="btn s" disabled={pending} onClick={() => run(() => setAvailability(m.id, [...mine]), { ok: "Disponibilidad guardada." })}>Guardar disponibilidad</button>
-          <button className="btn g" disabled={pending} onClick={() => run(() => tableCheckin(m.id), { ok: "Avisamos a tu rival que estás listo." })}>
+          {!m.scheduledAt && <button className="btn g" disabled={pending} onClick={() => run(() => tableCheckin(m.id), { ok: "Avisamos a tu rival que estás listo." })}>
             <Icon name="zap" size={18} />Jugar ahora{p.rival.name ? ` · avisar a ${p.rival.name}` : ""}
-          </button>
-          <span className="xs">Marcar disponibilidad o proponer cuenta como estar activo si el rival no responde antes del cierre ({relTime(new Date(deadline).toISOString()) === "ahora" ? "ya" : fmtDateTime(new Date(deadline))}).</span>
+          </button>}
+          {m.scheduledAt ? <span className="xs">Marca horas y, si coinciden con las de {p.rival.name}, te sale el botón para proponer. La hora cambia solo si tu rival acepta.</span>
+            : <span className="xs">Marcar disponibilidad o proponer cuenta como estar activo si el rival no responde antes del cierre ({relTime(new Date(deadline).toISOString()) === "ahora" ? "ya" : fmtDateTime(new Date(deadline))}).</span>}
           <Countdown to={new Date(deadline).toISOString()} className="sr-only" />
         </>
       )}
+    </>
+  );
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      {m.scheduledAt && <MatchTime at={m.scheduledAt} rival={p.rival.name} calendar={p.calendar} />}
+      {m.scheduledAt && !p.readOnly && (
+        <button className="btn p" disabled={pending} onClick={() => run(() => tableCheckin(m.id), { ok: "Listo: tu rival ya sabe que estás en la mesa." })}>
+          <Icon name="check" size={20} />Estoy en la mesa
+        </button>
+      )}
+      {m.scheduledAt && <span className="xs">Tócalo a la hora (cuenta desde 30 minutos antes); ahí aparece la contraseña de la partida.{p.noShowAt ? ` Si ${p.rival.name} no llega en ${Math.round((new Date(p.noShowAt).getTime() - new Date(m.scheduledAt).getTime()) / 60_000)} minutos, puedes reclamar la victoria.` : ""}</span>}
+      {proposalTheirs ? (
+        <div className="box n4 col edge-l" style={{ gap: 8 }}>
+          <b>{p.rival.name} propone {fmtDateTime(m.proposedAt!)}</b>
+          {!p.readOnly && <button className="btn p" disabled={pending} onClick={() => run(() => acceptTime(m.id), { ok: "¡Agendada!" })}>Aceptar</button>}
+        </div>
+      ) : proposalMine ? (
+        <div className="box n4"><Status tone="warn" icon="clock">Propusiste {fmtDateTime(m.proposedAt!)}. Esperando respuesta.</Status></div>
+      ) : common ? (
+        <div className="box n4 row edge-l" style={{ justifyContent: "space-between" }}>
+          <span><b>{fmtDateTime(common)}</b><br /><span className="xs">Primer bloque en común</span></span>
+          {!p.readOnly && <button className="btn p sm" disabled={pending} onClick={() => run(() => proposeTime(m.id, common.toISOString()), { ok: "Propuesta enviada." })}>Proponer</button>}
+        </div>
+      ) : null}
+      {m.scheduledAt ? (
+        <details className="box n4">
+          <summary className="sm" style={{ cursor: "pointer", fontWeight: 700, color: "var(--ink)" }}>¿No puedes a esa hora? Propón otra</summary>
+          <div className="col" style={{ gap: 12, marginTop: 12 }}>{picker}</div>
+        </details>
+      ) : picker}
     </div>
   );
 }

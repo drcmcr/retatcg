@@ -37,3 +37,6 @@ export async function reportClientError(where: string, detail: string) {
   const { data } = await supabase.auth.getUser();
   console.error(`[cliente:${where.slice(0, 20)}] usuario=${data.user?.id ?? "anónimo"} ${detail.slice(0, 500)}`);
 }
+export async function setTournamentAvailability(tournamentId: string, slots: string[]) {
+  return callRpc<number>("set_tournament_availability", { p_tournament: tournamentId, p_slots: slots });
+}

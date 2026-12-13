@@ -13,3 +13,4 @@ export * from "./deck";
 export * from "./restrictions";
 export * from "./groups";
 export * from "./referrals";
+export * from "./ics";

@@ -13,6 +13,8 @@ import { PendingTables } from "@/components/PendingTables";
 import { bestOfText, deckRuleText, effectiveDeckPolicy, reportOnly } from "@/lib/rules";
 import { declaresByPick } from "@/lib/restrictions";
 import { MesaClient } from "./MesaClient";
+import { googleCalendarUrl, matchEvent } from "@reta/torneo";
+import { siteOrigin } from "@/lib/share";
 
 export const metadata = { title: "Mi mesa" };
 
@@ -125,6 +127,16 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
     ? await supabase.from("player_seasons").select("pr").eq("user_id", rivalReg.user_id).eq("season_id", t.season_id ?? 1).maybeSingle()
     : { data: null };
   const rivalRank = rankFromPR(rivalSeason?.pr ?? 0);
+  // Hora fijada: la llegada a la mesa cuenta desde 30 min antes (motor: checkedInOnTime); una de horas antes no se muestra.
+  const sched = m.scheduled_at ? new Date(m.scheduled_at).getTime() : null;
+  const fresh = (c: string | null) => (c && sched !== null && new Date(c).getTime() < sched - 30 * 60_000 ? null : c);
+  const origin = (events ?? []).find((e) => e.kind === "hora_fijada")?.data as { origen?: string } | undefined;
+  const origin_ = await siteOrigin();
+  const calendar = sched !== null && rivalReg ? (() => {
+    const ev = matchEvent({ id: m.id, sequence: m.cal_seq ?? 0, start: sched, bestOf: round.best_of, tournament: t.name, table: m.table_no,
+      round: round.number, stage: round.stage === "top" ? "top" : "swiss", rival: regName(rivalReg), siteUrl: origin_ });
+    return { google: googleCalendarUrl(ev), ics: `/api/calendario/mesa/${m.id}`, source: origin?.origen ?? null };
+  })() : null;
   const rivalRecord = (() => {
     let w = 0, l = 0, d = 0;
     for (const x of matches) {
@@ -160,7 +172,8 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         <Link href={`/torneo/${t.code}/reglas?ver=problemas`} className="link sm" style={{ padding: 0 }}>Ver todas las reglas</Link>
       </div>
       <MesaClient
-        match={{ id: m.id, status: m.status, side, table: m.table_no, gamesA: m.games_a, gamesB: m.games_b, draws: m.game_draws, reportedBy: m.reported_by, myReg: mineReg?.id ?? null, scheduledAt: m.scheduled_at, proposedAt: m.proposed_at, proposedBy: m.proposed_by, aCheckin: m.a_checkin_at, bCheckin: m.b_checkin_at }}
+        match={{ id: m.id, status: m.status, side, table: m.table_no, gamesA: m.games_a, gamesB: m.games_b, draws: m.game_draws, reportedBy: m.reported_by, myReg: mineReg?.id ?? null, scheduledAt: m.scheduled_at, proposedAt: m.proposed_at, proposedBy: m.proposed_by, aCheckin: fresh(m.a_checkin_at), bCheckin: fresh(m.b_checkin_at) }}
+        calendar={calendar}
         round={{ number: round.number, bestOf: round.best_of, stage: round.stage, endsAt: round.ends_at, extension: m.extension_hours }}
         pace={t.pace.kind}
         rival={{ name: regName(rivalReg), pocket: rivalPriv?.pocket_name ?? null, friendId: rivalPriv?.friend_id ?? null, userId: rivalReg?.user_id ?? null }}
@@ -170,7 +183,9 @@ export default async function Mesa({ params }: { params: Promise<{ id: string }>
         openCase={cases?.[0]?.id ?? null}
         readOnly={isStaff}
         confirmMinutes={t.confirm_minutes ?? (t.pace.kind === "ventana" ? 60 : 5)}
-        noShowAt={t.noshow_minutes && t.pace.kind !== "ventana" ? new Date(new Date(round.started_at).getTime() + pausedMs(round.paused_total) + t.noshow_minutes * 60_000).toISOString() : null}
+        noShowAt={!t.noshow_minutes ? null
+          : sched !== null ? new Date(sched + t.noshow_minutes * 60_000).toISOString()
+          : t.pace.kind !== "ventana" ? new Date(new Date(round.started_at).getTime() + pausedMs(round.paused_total) + t.noshow_minutes * 60_000).toISOString() : null}
         roundActive={round.status === "active"}
         banned={banned}
         answers={m.answers_due_at ? { dueAt: m.answers_due_at, mine: (side === "a" ? m.answer_a : m.answer_b) ?? null, rivalAnswered: (side === "a" ? m.answer_b : m.answer_a) !== null } : null}

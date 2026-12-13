@@ -80,6 +80,30 @@ function plannedRounds(t: Row, players: number, groupRounds: number): number {
 /** Ventana con ronda diaria a hora fija. */
 const isFixed = (t: Row) => t.pace?.kind === "ventana" && !!t.pace?.fixed;
 
+/** Hora base del torneo ("HH:MM") si las mesas salen con hora; null = cada mesa acuerda la suya. */
+function playAtOf(t: Row): string | null {
+  const v = t.pace?.kind === "ventana" ? t.pace?.playAt : null;
+  return typeof v === "string" && E.parsePlayAt(v) ? v : null;
+}
+
+/** Disponibilidad de cada inscrito dentro de una ronda (bloques que empiezan y terminan dentro de [from, to]). */
+async function roundAvailability(sql: Sql, t: Row, regs: Row[], from: number, to: number): Promise<Map<string, number[]>> {
+  const users = regs.map((r) => r.user_id).filter(Boolean);
+  if (!users.length) return new Map();
+  const rows: Row[] = await sql`
+    select user_id, slots from public.tournament_availability where tournament_id = ${t.id} and user_id in ${sql(users)}`;
+  const byUser = new Map<string, number[]>(rows.map((r) => [r.user_id, ((r.slots ?? []) as (string | Date)[])
+    .map((x) => new Date(x).getTime()).filter((x) => x >= from && x + HOUR <= to)]));
+  return new Map(regs.map((r) => [r.id as string, byUser.get(r.user_id) ?? []]));
+}
+
+/** Para emparejar: disponibilidad de la ronda que está por salir (solo si el torneo fija hora a las mesas). */
+async function pairingAvailability(sql: Sql, t: Row, number: number, bestOf: number, regs: Row[]): Promise<Map<string, number[]> | undefined> {
+  if (!playAtOf(t)) return undefined;
+  const clock = roundClock(t, number, bestOf, Date.now());
+  return roundAvailability(sql, t, regs, clock.startsAt, clock.endsAt);
+}
+
 function label(reg: Row | undefined): string {
   return reg?.username ?? reg?.guest_name ?? "Jugador";
 }
@@ -118,6 +142,9 @@ function deadlineText(ms: number): string {
 async function createRound(sql: Sql, t: Row, number: number, stage: "swiss" | "top", pairings: E.Pairing[], seed: string, regs: Map<string, Row>) {
   const bestOf = stage === "top" ? t.top_best_of : t.swiss_best_of;
   const clock = roundClock(t, number, bestOf, Date.now());
+  // Por ventana con hora base: cada mesa sale con hora (motor: pickMatchTime).
+  const playAt = playAtOf(t);
+  const avail = playAt ? await roundAvailability(sql, t, [...regs.values()], clock.startsAt, clock.endsAt) : null;
   const [round] = await sql`
     insert into public.rounds (tournament_id, number, stage, best_of, seed, started_at, ends_at)
     values (${t.id}, ${number}, ${stage}, ${bestOf}, ${seed}, ${new Date(clock.startsAt)}, ${new Date(clock.endsAt)})
@@ -130,17 +157,26 @@ async function createRound(sql: Sql, t: Row, number: number, stage: "swiss" | "t
               ${bye ? Math.ceil(bestOf / 2) : 0}, 0, ${bye ? p.a : null}, ${bye ? new Date() : null}, ${bye ? "bye" : null})
       returning id`;
     if (!bye) await sql`insert into public.match_secrets (match_id, password) values (${m.id}, public._gen_password())`;
+    let when: E.MatchTime | null = null;
+    if (!bye && playAt && avail) {
+      when = E.pickMatchTime({ a: avail.get(p.a) ?? [], b: avail.get(p.b!) ?? [], pairedAt: clock.startsAt, deadline: clock.endsAt, playAt });
+      await sql`update public.matches set scheduled_at = ${new Date(when.at)}, status = 'scheduled' where id = ${m.id}`;
+      await sql`select public._event(${m.id}::uuid, 'hora_fijada', ${sql.json({ hora: new Date(when.at).toISOString(), origen: when.source })})`;
+    }
     const a = regs.get(p.a);
     const b = p.b ? regs.get(p.b) : undefined;
     const title = bye ? `Ronda ${number}: bye` : `Ronda ${number}: Mesa ${p.table} contra ${label(b)}`;
     // El cambio de formato se avisa en la mesa: el top cut suele jugarse a otra cantidad de partidas.
     const rule = bestOf === 3 ? "al mejor de 3, gana quien gane 2 partidas" : "una sola partida";
     // Por ventana el aviso dice hasta cuándo hay para jugar.
-    const until = t.pace?.kind === "ventana" ? ` Tienes hasta el ${deadlineText(clock.endsAt)} para jugarla.` : "";
+    const until = when
+      ? ` Juegan el ${deadlineText(when.at)}${when.source === "comun" ? " (los dos marcaron esa hora)" : ""}. Te llega la invitación a tu calendario.`
+      : t.pace?.kind === "ventana" ? ` Tienes hasta el ${deadlineText(clock.endsAt)} para jugarla.` : "";
     const body = bye ? "Esta ronda no juegas: sumas la victoria."
       : (stage === "top" ? `${t.name} · ${t.format === "groups" ? "Play offs" : "Top cut"}: ${rule}.` : `${t.name} · ${rule[0]!.toUpperCase()}${rule.slice(1)}.`) + until;
     await sql`select public._notify(${a?.user_id ?? null}::uuid, 'ronda', ${title}, ${body}, ${"/mesa/" + m.id})`;
     if (b) await sql`select public._notify(${b.user_id ?? null}::uuid, 'ronda', ${`Ronda ${number}: Mesa ${p.table} contra ${label(a)}`}, ${body}, ${"/mesa/" + m.id})`;
+    if (when) await sql`select public._queue_match_invites(${m.id}::uuid)`;
   }
   await sql`update public.tournaments set current_round = ${number}, stage = ${stage} where id = ${t.id}`;
   return round;
@@ -212,7 +248,8 @@ export async function startTournament(sql: Sql, tournamentId: string, actor: str
       pairings = E.groupStageRound(groups, 1);
       stage = "swiss";
     } else {
-      pairings = E.pairSwissRound({ players: regs.map((r) => ({ id: r.id })), matches: [], seed }).pairings;
+      const availability = await pairingAvailability(tx, t, 1, t.swiss_best_of, regs);
+      pairings = E.pairSwissRound({ players: regs.map((r) => ({ id: r.id })), matches: [], seed, availability }).pairings;
       stage = "swiss";
     }
     // Por jornadas, las rondas finales que falten (top cut, play offs) van a la última jornada.
@@ -277,7 +314,8 @@ export async function nextRound(sql: Sql, tournamentId: string, actor: string | 
         return finalizeInTx(tx, t, actor);
       }
       if (t.current_round < t.swiss_rounds && active >= 2) {
-        const { pairings } = E.pairSwissRound({ players: engPlayers, matches: records, seed });
+        const availability = await pairingAvailability(tx, t, number, t.swiss_best_of, regs);
+        const { pairings } = E.pairSwissRound({ players: engPlayers, matches: records, seed, availability });
         await createRound(tx, t, number, "swiss", pairings, seed, byId);
         await audit(tx, tournamentId, actor, `Emparejó la ronda ${number}`, { mesas: pairings.length });
         return { round: number, stage: "swiss" };
@@ -521,8 +559,8 @@ async function windowActivity(tx: Sql, m: Row, regId: string): Promise<E.WindowA
     ? await tx`select count(*)::int as n from public.match_events where match_id = ${m.id} and actor = ${uid} and kind in ('propuesta', 'acordada')`
     : [{ n: 0 }];
   const checkin = regId === m.a ? m.a_checkin_at : m.b_checkin_at;
-  const tolerance = E.WINDOW.tableTolerance * MIN;
-  const onTime = !!checkin && (!m.scheduled_at || new Date(checkin).getTime() <= new Date(m.scheduled_at).getTime() + tolerance);
+  // Con hora fijada solo cuenta llegar entre 30 min antes y la tolerancia después (motor: checkedInOnTime).
+  const onTime = E.checkedInOnTime(checkin ? new Date(checkin).getTime() : null, m.scheduled_at ? new Date(m.scheduled_at).getTime() : null);
   return { markedAvailability: (av?.n ?? 0) > 0, proposedOrAccepted: (ev?.n ?? 0) > 0, checkedInAtAgreedTime: onTime };
 }
 
