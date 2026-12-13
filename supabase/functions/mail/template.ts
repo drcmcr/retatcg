@@ -604,6 +604,32 @@ Reta es una app independiente, sin afiliación con The Pokémon Company ni Ninte
   return { subject, preheader, html, text };
 }
 
+// ───────── Copa en pausa: a todos los inscritos (aviso de servicio, no promocional) ─────────
+
+export function copaPauseMail(input: { username: string; siteUrl: string; code: string }): Mail {
+  const site = input.siteUrl.replace(/\/$/, "");
+  const url = `${site}/torneo/${encodeURIComponent(input.code)}`;
+  const subject = "Pausamos la Copa Pioneros";
+  const preheader = "La reiniciamos con horarios fijos y recordatorios en tu calendario. No necesitas hacer nada.";
+  const inner =
+    card(label("Copa en pausa", "#FFB020") +
+      `<h1 style="margin:0 0 14px 0;font-family:${FONT};font-size:30px;line-height:1.12;font-weight:800;color:${C.white};">${esc(input.username)}, pausamos la Copa Pioneros</h1>` +
+      p(`Con 24 horas por ronda casi nadie coincidió con su rival. Vamos a reiniciarla con ${b("horarios fijos")} y ${b("recordatorios en tu calendario")}.`) +
+      p(`No necesitas hacer nada: en unos días te llega la fecha nueva por correo. Resultados y sanciones de estas rondas quedan anulados.`) +
+      button(url, "Ver la Copa", "secondary") + `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`);
+  const html = shell(site, subject, preheader, inner, FOOT_TOURNAMENT());
+  const text = `${input.username}, pausamos la Copa Pioneros
+
+Con 24 horas por ronda casi nadie coincidió con su rival. Vamos a reiniciarla con horarios fijos y recordatorios en tu calendario.
+
+No necesitas hacer nada: en unos días te llega la fecha nueva por correo. Resultados y sanciones de estas rondas quedan anulados.
+${url}
+
+Reta es una app independiente, sin afiliación con The Pokémon Company ni Nintendo.
+`;
+  return { subject, preheader, html, text };
+}
+
 export function copaInviteMail(input: { username: string; siteUrl: string; unsubscribeUrl: string; tournament: MailTournament; players: number; capacity: number; prizes: string[] }): Mail {
   const site = input.siteUrl.replace(/\/$/, "");
   const t = input.tournament;

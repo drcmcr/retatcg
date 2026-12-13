@@ -5,7 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { announceMail, checkinMail, copaInviteMail, copaStayMail, medalsNewsMail, deckReminderMail, formatChangeMail, formatText, todayMail, unplayedMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
+import { announceMail, checkinMail, copaInviteMail, copaPauseMail, copaStayMail, medalsNewsMail, deckReminderMail, formatChangeMail, formatText, todayMail, unplayedMail, weeklyMail, welcomeMail, type ListedTournament, type Mail, type MailTournament } from "./template.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SITE = Deno.env.get("SITE_URL") ?? "https://retatcg.vercel.app";
@@ -122,6 +122,13 @@ async function compose(r: Row, u: Row): Promise<{ mail: Mail; promo: boolean; un
       };
     }
     case "novedad": {
+      if (r.ref === "copa63-pausa") {
+        // Aviso de servicio a todos los inscritos (incluidos los retirados por ausencia): no respeta la baja promocional.
+        const [g] = await sql`select 1 from public.registrations g join public.tournaments t on t.id = g.tournament_id
+                              where t.code = 'RETA-63' and g.user_id = ${uid} and g.status <> 'removed'`;
+        if (!g) return null;
+        return { mail: copaPauseMail({ username: String(u.username), siteUrl: SITE, code: "RETA-63" }), promo: false };
+      }
       if (r.ref === "copa63-inscritos" || r.ref === "copa63-invitacion") {
         const [t] = await sql`
           select t.name, t.code, t.starts_at, t.checkin_minutes, t.pace, t.status, t.capacity, t.prize_list,
